@@ -207,7 +207,10 @@ def main() -> None:
 
     p_serve = sub.add_parser("serve", help="启动 HTTP 服务")
     p_serve.add_argument("--host", default="127.0.0.1")
-    p_serve.add_argument("--port", type=int, default=8000)
+    # 这个默认值要和 settings.api_url、apps/web/vite.config.ts 的代理目标保持一致。
+    # 为什么不是 8000：OpenCode 内置的 vLLM provider 把 origin 写死成 127.0.0.1:8000，
+    # 会周期性探测 /health 刷日志；换到 8010 与它的默认值错开。
+    p_serve.add_argument("--port", type=int, default=8010)
 
     # MCP 入口：给 Agent 用的 stdio 服务，内部走 HTTP 调本平台
     p_mcp = sub.add_parser("mcp", help="MCP 服务（stdio），把平台能力暴露给 Agent")

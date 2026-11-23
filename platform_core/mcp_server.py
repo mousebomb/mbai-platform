@@ -7,8 +7,8 @@
 
 用法（stdio，主流客户端都支持）：
 
-    mbai mcp                      # 连 http://127.0.0.1:8000
-    mbai mcp --url http://<本机IP>:8000
+    mbai mcp                      # 连 http://127.0.0.1:8010
+    mbai mcp --url http://<本机IP>:8010
 
 客户端配置示例（Claude Desktop / opencode 之类）：
 

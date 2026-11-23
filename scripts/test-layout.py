@@ -2,7 +2,7 @@
 
 用法：
     uv run python scripts\\test-layout.py
-    uv run python scripts\\test-layout.py http://<本机IP>:8000
+    uv run python scripts\\test-layout.py http://<本机IP>:8010
 
 约定（与 capabilities 里的 prompt 绑定一致）：
     bbox 坐标以画布中心为原点、像素为单位，顺序 yxyx，坐标空间 abs_centralized
@@ -14,7 +14,7 @@ import time
 
 import httpx
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8010"
 
 
 def main() -> int:

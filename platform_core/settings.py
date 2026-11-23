@@ -42,7 +42,8 @@ class Settings(BaseSettings):
 
     comfy_url: str = "http://127.0.0.1:8188"
     # 平台自己的 HTTP 接口：MCP 入口（mbai mcp）当客户端连它
-    api_url: str = "http://127.0.0.1:8000"
+    # 端口要和 cli.py 里 serve 的默认端口一致（8010，避开 vLLM provider 写死的 8000）
+    api_url: str = "http://127.0.0.1:8010"
     # GPU 单卡，串行执行；将来多卡/多引擎再调整
     worker_concurrency: int = 1
 

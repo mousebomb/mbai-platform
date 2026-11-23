@@ -17,7 +17,7 @@
 一句话的分层：
 
 ```
-浏览器 / Agent  ──HTTP──▶  FastAPI(8000)  ──队列──▶  worker  ──HTTP──▶  ComfyUI(8188)  ──▶  GPU
+浏览器 / Agent  ──HTTP──▶  FastAPI(8010)  ──队列──▶  worker  ──HTTP──▶  ComfyUI(8188)  ──▶  GPU
                                 │                        │
                              SQLite                   产物落盘 data/artifacts/
 ```
@@ -119,10 +119,10 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap-cosyvoice.ps1
 powershell -ExecutionPolicy Bypass -File scripts\start-engine.ps1
 
 # 窗口 B：平台（网页 + API 同一个端口）
-uv run mbai serve --host 0.0.0.0 --port 8000
+uv run mbai serve --host 0.0.0.0 --port 8010
 ```
 
-局域网地址：`http://<本机IP>:8000`。
+局域网地址：`http://<本机IP>:8010`。
 
 ### 换机器时要改的东西
 
@@ -901,7 +901,7 @@ uv run python scripts\smoke-test.py <变体>    # 端到端
 
 | 症状 | 先查什么 |
 |---|---|
-| 局域网打开报 **502** | 不是服务挂了。客户端代理连不上上游会返回 502。查 Windows 防火墙的**程序级**规则：`python.exe` 首次监听会弹窗，没人点同意就在 `Public` 下是 Block，端口规则覆盖不了它。交叉验证用 `Test-NetConnection <IP> -Port 8000`，**必须从第二台机器发起**（本机自测不过入站检查，等于没测） |
+| 局域网打开报 **502** | 不是服务挂了。客户端代理连不上上游会返回 502。查 Windows 防火墙的**程序级**规则：`python.exe` 首次监听会弹窗，没人点同意就在 `Public` 下是 Block，端口规则覆盖不了它。交叉验证用 `Test-NetConnection <IP> -Port 8010`，**必须从第二台机器发起**（本机自测不过入站检查，等于没测） |
 | 出图 6 s/it | torch 是不是 cu128？是不是加了 `--lowvram`？ |
 | `doctor` 报 MOSS 节点为「无」 | 引擎 commit 不是 `d07dff45`，或跑的不是 `engines/comfy` 那份 |
 | 注册表错误 / 缺模型 | `models/*.yaml` 的 `files` 路径与磁盘实际路径不一致 |

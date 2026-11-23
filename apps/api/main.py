@@ -337,7 +337,7 @@ async def get_file(job_id: str, filename: str) -> FileResponse:
     return FileResponse(path, media_type=_ASSET_MEDIA.get(path.suffix.lower()))
 
 
-# 前端构建产物由同一个进程托管：局域网只需 8000 一个地址
+# 前端构建产物由同一个进程托管：局域网只需 8010 一个地址
 WEB_DIST = settings.root / "apps" / "web" / "dist"
 
 if WEB_DIST.exists():
