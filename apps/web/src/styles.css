@@ -85,6 +85,30 @@ textarea {
   justify-content: flex-end;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 顶部 Agent 入口：复用作品卡片的复制状态样式，但尺寸更醒目 */
+.topbar .agent-copy {
+  flex: none;
+  padding: 7px 12px;
+  border-color: #2a3f63;
+  background: #142033;
+  color: #a9c1d8;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.topbar .agent-copy:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .dot {
   width: 8px;
   height: 8px;
@@ -802,6 +826,12 @@ button.ghost:hover {
   .topbar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 
   .status {

@@ -29,6 +29,17 @@ const LEVELS: Maturity[] = ["L0", "L1", "L2", "L3"];
 // 作品墙每页条数（按任务分页，一个任务的多个产物会一起出现在同一页）
 const GALLERY_PAGE_SIZE = 12;
 
+// 顶部按钮复制给本地 Agent 的入口提示词：只依赖 HTTP，不要求启动 MCP
+const AGENT_PROMPT = `你是 mbai-platform 的本地执行 Agent。请先完整读取能力指南：
+http://192.168.50.8:8010/llms.txt
+
+然后直接调用该平台的 REST API 完成我的需求，不要启动或依赖 MCP 服务。
+1. 读取 http://192.168.50.8:8010/v1/capabilities，结合指南自主选择能力、变体和参数。
+2. 需要图片、音频或视频素材时，按指南调用 POST /v1/assets 上传，并使用返回的 asset_id。
+3. 调用 POST /v1/jobs 提交任务，再用 GET /v1/jobs/{id} 轮询，直到 succeeded / failed / cancelled。
+4. 成功后读取任务 artifacts，把可访问的产物链接或文件路径返回给我；失败时根据错误信息决定重试或明确报告。
+不要猜测不存在的参数，不要修改服务端代码。`;
+
 function duration(job: Job): string {
   const end = job.finished_at ?? (job.state === "running" ? Date.now() / 1000 : null);
   if (!job.started_at || !end) return "-";
@@ -340,13 +351,21 @@ export default function App() {
             <div className="subtitle">统一模型池 · 统一队列</div>
           </div>
         </div>
-        <div className="status">
-          <span className={`dot ${engineOk && !offline ? "ok" : "bad"}`} />
-          <span>
-            {offline ? "接口断开" : engineOk ? `引擎在线 · ${gpu?.name.replace("cuda:0 ", "") ?? ""}` : "引擎离线"}
-          </span>
-          {gpu && <span className="vram">{(gpu.vram_total / 1e9).toFixed(1)} GB</span>}
-          <span className="variants">{health?.variants ?? 0} 个变体</span>
+        <div className="topbar-actions">
+          <div className="status">
+            <span className={`dot ${engineOk && !offline ? "ok" : "bad"}`} />
+            <span>
+              {offline ? "接口断开" : engineOk ? `引擎在线 · ${gpu?.name.replace("cuda:0 ", "") ?? ""}` : "引擎离线"}
+            </span>
+            {gpu && <span className="vram">{(gpu.vram_total / 1e9).toFixed(1)} GB</span>}
+            <span className="variants">{health?.variants ?? 0} 个变体</span>
+          </div>
+          <CopyButton
+            text={AGENT_PROMPT}
+            label="复制 Agent 提示词"
+            className="agent-copy card-copy"
+            title="复制提示词给本地 Agent，通过 REST API 自主完成任务"
+          />
         </div>
       </header>
 
@@ -773,8 +792,18 @@ function ArtifactMedia({ artifact, className }: { artifact: Artifact; className?
   return <img className={className} src={url} alt={fileName(artifact.path)} loading="lazy" />;
 }
 
-/** 一键复制提示词：局域网是 http 非安全上下文，没有 Clipboard API 时退回 execCommand */
-function CopyButton({ text }: { text: string }) {
+/** 一键复制文本：局域网是 http 非安全上下文，没有 Clipboard API 时退回 execCommand */
+function CopyButton({
+  text,
+  label = "复制",
+  className = "card-copy",
+  title = "复制提示词",
+}: {
+  text: string;
+  label?: string;
+  className?: string;
+  title?: string;
+}) {
   const [state, setState] = useState<"idle" | "done" | "fail">("idle");
   if (!text) return null;
 
@@ -786,15 +815,17 @@ function CopyButton({ text }: { text: string }) {
 
   return (
     <button
-      className={`card-copy ${state}`}
-      title="复制提示词"
+      type="button"
+      className={`${className} ${state}`}
+      title={title}
+      aria-label={title}
       onClick={(e) => {
-        // 卡片上有打开大图/删除等点击行为，别把这次点击冒泡出去
+        // 作品卡片外层有点击行为，顶部按钮也统一阻止事件冒泡
         e.stopPropagation();
         copy();
       }}
     >
-      {state === "done" ? "已复制" : state === "fail" ? "复制失败" : "复制"}
+      {state === "done" ? "已复制" : state === "fail" ? "复制失败" : label}
     </button>
   );
 }
