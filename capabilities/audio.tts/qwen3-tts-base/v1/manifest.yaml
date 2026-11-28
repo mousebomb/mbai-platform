@@ -1,0 +1,51 @@
+capability: audio.tts
+variant: qwen3-tts-base
+version: v1
+title: "Qwen3-TTS 1.7B（复用现有音色，无情绪指令）"
+description: >-
+  直接复用平台音色清单里的 wav + 逐字文本，用 Qwen3-TTS Base 生成语音。
+  适合不需要情绪指令的旁白、台词和短文本；Base 不支持 instruct，
+  需要控制情绪时改用 cosyvoice3-segmented。跑前会释放 ComfyUI 显存。
+model_id: qwen3-tts-base
+engine: cli
+maturity: L1
+
+cli:
+  command:
+    - '{qwen3_tts_python}'
+    - '{root}\scripts\engines\qwen3_tts_base.py'
+    - '--models'
+    - '{qwen3_tts_models}'
+    - '--model'
+    - '{model}'
+    - '--text'
+    - '{text}'
+    - '--prompt-wav'
+    - '{voice:wav}'
+    - '--prompt-text'
+    - '{voice:prompt}'
+    - '--language'
+    - '{language}'
+    - '--out'
+    - '{out}'
+  timeout_sec: 3600
+  output_ext: wav
+  free_comfy_vram: true
+
+inputs:
+  voice:
+    type: voice
+    required: true
+    options_from: voices
+  text:
+    type: text
+    required: true
+
+constants:
+  model: Qwen3-TTS-12Hz-1.7B-Base
+  language: Chinese
+
+guidance:
+  when_to_use: "复用现有音色，且不需要情绪指令控制时使用。"
+  avoid_when: "需要 instruct 控制情绪，或参考音频开头不是完整句子时改用 CosyVoice3。"
+  cost: "Base + Tokenizer 权重约 4.9 GB；短句端到端实测 36.6 s（含加载），跑前会卸载 ComfyUI 模型。"

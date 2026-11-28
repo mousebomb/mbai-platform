@@ -17,11 +17,11 @@
 
 | 分组 | 已接能力 | 变体数 |
 |---|---|---|
-| 图片 | 文生图（5 个模型）、指令改图、参考图生图、蒙版重绘、抠图（通用 / 动漫）、超分（2 个）、立绘拆层（分层 PSD） | 13 |
-| 音频 | 语音合成（4 个）、音色克隆、音色设计（插值 / 文字造卡）、语音转写（CPU / GPU） | 9 |
-| 视频 | 首帧驱动图生视频（FramePack 分节生成） | 1 |
+| 图片 | 文生图（5 个模型）、指令改图、参考图生图、蒙版重绘、抠图（通用 / 动漫）、超分（2 个）、立绘拆层（分层 PSD） | 14 |
+| 音频 | 语音合成（5 个）、音色克隆、音色设计（插值 / 文字造卡）、语音转写（CPU / GPU） | 10 |
+| 视频 | 首帧驱动图生视频（FramePack 分节生成） | 5 |
 
-**12 项能力 / 24 个变体**已接；矩阵里另有 9 项明确标「未接」（ControlNet、换脸、人脸修复、视频延展……），
+**14 项能力 / 29 个变体**已接；矩阵里另有 7 项明确标「未接」（ControlNet、换脸、人脸修复、视频延展……），
 不糊弄。产物有五种形态：图片、视频、音频、文本、二进制文件（PSD / ZIP）。
 每个变体的模型、引擎与选用边界见 [能力清单](#能力清单当前)。
 
@@ -42,7 +42,7 @@ prompt / 尺寸 / 步数 / 采样器）；右边是统一队列，图片、音�
 ![作品墙](docs/images/ui-gallery.jpg)
 
 **能力矩阵** —— 21 项能力按成熟度 L0~L3 排：已接的展开到「变体 · 引擎」，
-没接的直说「未接」，实测过但还没接的也标出来。当前 L1×11、L2×1、L0×9。
+没接的直说「未接」，实测过但还没接的也标出来。当前 L1×13、L2×1、L0×7。
 
 ![能力矩阵](docs/images/ui-matrix.png)
 
@@ -56,9 +56,9 @@ prompt / 尺寸 / 步数 / 采样器）；右边是统一队列，图片、音�
 
 ![立绘拆层](docs/images/ui-layer-split.png)
 
-**语音合成** —— 音色直接下拉（候选来自本机音色目录，选中即试听参考音频），
-`instruct` 写自然语言情绪指令；分段长度 / 句间停顿 / 语速都有默认值。
-音频任务走本地 CLI 引擎，**ComfyUI 没开也能提交**。
+**语音合成** —— 音色直接下拉（候选来自本机音色目录，选中即试听参考音频）。
+CosyVoice 变体支持 `instruct` 情绪指令；`qwen3-tts-base` 直接复用现有音色做零样本合成，
+只传 `voice` + `text`，不支持情绪指令。音频任务走本地 CLI 引擎，**ComfyUI 没开也能提交**。
 
 ![语音合成](docs/images/ui-tts.png)
 
@@ -158,8 +158,9 @@ PLATFORM_EXTRA_MODEL_DIRS=["F:/AI/ComfyUI/models"]
 提示你缺哪个变量，不会静默跑一个空路径。
 
 
-可选：**音频引擎 CosyVoice2**（`audio.tts` / `audio.voice_clone` / `audio.voice_design` 用）。
-它要独立 conda 环境和 4.8 GB 模型，不装不影响图片/视频：
+可选：**音频引擎 CosyVoice2**（CosyVoice 系的 `audio.tts` / `audio.voice_clone` /
+`audio.voice_design` 变体用）。它要独立 conda 环境和 4.8 GB 模型，不装不影响图片/视频；
+Qwen3-TTS Base 使用独立的 `qwen3tts` 环境：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\bootstrap-cosyvoice.ps1
@@ -336,7 +337,7 @@ c.images.generate(model="z-image-turbo", prompt="a red lantern on snow", size="5
 
 ## 能力清单（当前）
 
-21 项能力里 **12 项已接、共 24 个变体**，其余 9 项在矩阵里标「未接」。每个变体的选用边界
+21 项能力里 **14 项已接、共 29 个变体**，其余 7 项在矩阵里标「未接」。每个变体的选用边界
 （`when_to_use` / `avoid_when` / `cost`）写在 manifest 的 `guidance` 块里，`GET /v1/capabilities`
 与 `GET /llms.txt` 读的是同一份数据。六个 txt2img 变体的横向实测（速度、质量、分工）
 见 [`docs/image-model-comparison.md`](docs/image-model-comparison.md)。
@@ -361,9 +362,10 @@ c.images.generate(model="z-image-turbo", prompt="a red lantern on snow", size="5
 | `audio.tts` | `cosyvoice2-instruct` | CosyVoice2-0.5B（音色 + 自然语言指令定情绪/语速） | CLI（独立 conda 环境） | 音频 |
 | `audio.tts` | `cosyvoice2-segmented` | CosyVoice2-0.5B（长文按句切分，固定句间停顿） | CLI（独立 conda 环境） | 音频 |
 | `audio.tts` | `cosyvoice3-segmented` | CosyVoice3-0.5B（分段 + 生僻字注音 `微[x][ūn]`） | CLI（独立 conda 环境） | 音频 |
+| `audio.tts` | `qwen3-tts-base` | Qwen3-TTS 1.7B Base（复用现有音色，无情绪指令） | CLI（独立 conda 环境） | 音频 |
 | `audio.voice_clone` | `cosyvoice2-clone` | CosyVoice2-0.5B（上传参考音频克隆，不入音色清单） | CLI（独立 conda 环境） | 音频 |
 | `audio.voice_design` | `blend` | CosyVoice2-0.5B（两段嗓音插值成一个新音色） | CLI（独立 conda 环境） | 音频 |
-| `audio.voice_design` | `qwen3-voice-design` | Qwen3-TTS VoiceDesign（一句话描述造音色卡） | CLI（独立 uv venv） | 音频 + 文本 |
+| `audio.voice_design` | `qwen3-voice-design` | Qwen3-TTS VoiceDesign（一句话描述造音色卡） | CLI（独立 conda 环境） | 音频 + 文本 |
 | `audio.asr` | `sensevoice-cpu` | SenseVoiceSmall（CPU，不占显存，默认选它） | CLI（独立 uv venv） | 文本（jsonl） |
 | `audio.asr` | `sensevoice-batch` | SenseVoiceSmall（GPU，跑前卸载 ComfyUI 模型） | CLI（独立 uv venv） | 文本（jsonl） |
 | `video.img2video` | `framepack-i2v` | FramePack I2V HY（首帧驱动，分节生成） | CLI（独立便携环境） | 视频 |
@@ -411,6 +413,7 @@ powershell -ExecutionPolicy Bypass -File scripts\link-local-models.ps1         #
 ## 配置音色（语音合成）
 
 `audio.tts` 的 `voice` 下拉来自**本机**的音色清单，加音色不用改代码、不用重启。
+CosyVoice 与 `qwen3-tts-base` 共用同一份清单，现有 wav + txt 声音卡无需复制。
 两个来源按名字合并（不区分大小写，`config.txt` 优先）：
 
 ### 方式 A：往音色目录丢一对文件（推荐）
@@ -445,7 +448,7 @@ voiceclone/
 | 时长 | 5~15 秒。太短音色不稳，太长没必要（参考音频整体要过一遍编码器） |
 | 内容 | 单人说话、无背景音乐、无明显噪声 |
 | 文本 | 必须和音频**逐字一致**，建议连标点一起抄——差一个字音色就会偏 |
-| 格式 | wav 最稳；mp3/flac 也能读，但脚本会重采样到 16k，wav 最省事 |
+| 格式 | wav 最稳；mp3/flac 也能读，各引擎会按模型要求重采样，wav 最省事 |
 
 ### 生效与验证
 
@@ -470,6 +473,15 @@ uv run python -c "from platform_core.voices import list_voices; [print(v.name, v
 | `config.txt` 里加的不出现 | 路径写错 / 文件不存在；或整行以 `#` 开头被当注释跳过 |
 | 下拉是空的 | `cosyvoice_home` 指错了，连兜底的 `asset/zero_shot_prompt.wav` 都找不到 |
 | 提示「音色不存在」 | 入队前校验拦下的，按提示里的可选列表改名 |
+
+### Qwen3-TTS Base：不需要情绪指令时
+
+选 `audio.tts/qwen3-tts-base`，只填 `voice` 和 `text`。它直接使用上面的现有音色卡，
+不需要重新造音色，也不接受 `instruct`。Base 不支持情绪指令；需要情绪/语速控制时选
+`cosyvoice3-segmented`。
+
+本机短句实测：现有 `heroine` 音色生成 2.80 s 音频，端到端 36.6 s（含模型加载），
+ASR 反查与原文一致。跑前会卸载 ComfyUI 模型，下一张图需重新加载。
 
 ## 语音转写（ASR）
 

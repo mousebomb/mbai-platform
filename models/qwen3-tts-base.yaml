@@ -1,0 +1,24 @@
+id: qwen3-tts-base
+name: Qwen3-TTS-12Hz-1.7B-Base
+family: qwen3-tts
+kind: upstream
+license: apache-2.0
+commercial_ok: true
+vram_profile: comfortable
+# 目录型权重（llm / tokenizer / config），整个目录一起加载，不拆单文件
+files: {}
+# 当前没有入库的还原脚本，按 notes 手工下载
+restorable: false
+notes: >-
+  官方名 Qwen/Qwen3-TTS-12Hz-1.7B-Base，约 3.4 GB；依赖同一套
+  Qwen3-TTS-Tokenizer-12Hz（另需约 1.5 GB）。Base + Tokenizer 实测约 4.9 GB，
+  12 GB 显存可跑 bf16，但跑前应释放 ComfyUI 模型。
+  手工还原：
+  1) conda create -n qwen3tts python=3.12
+  2) pip install -U qwen-tts
+  3) pip install --force-reinstall torch torchaudio --index-url https://download.pytorch.org/whl/cu124
+  4) HF_ENDPOINT=https://hf-mirror.com + HF_HUB_DISABLE_XET=1 下载
+     Qwen/Qwen3-TTS-12Hz-1.7B-Base 与 Qwen/Qwen3-TTS-Tokenizer-12Hz
+     到 PLATFORM_QWEN3_TTS_MODELS 指向的目录。
+  用途：audio.tts/qwen3-tts-base，复用现有 wav + txt 音色卡。
+  Base 不支持 instruct；需要情绪指令时使用 CosyVoice3。

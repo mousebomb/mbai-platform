@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     cosyvoice3_python: Path | None = None
     cosyvoice3_home: Path | None = None
     cosyvoice3_model: Path | None = None
-    # ---- Qwen3-TTS VoiceDesign：只用来「造音色卡」，不参与念书 ----
+    # ---- Qwen3-TTS：VoiceDesign 造音色卡 + Base 复用现有音色做零样本 TTS ----
     qwen3_tts_python: Path | None = None
     qwen3_tts_models: Path | None = None
     # FramePack：自带便携 Python（cu126 + torch 2.6），不装进平台环境

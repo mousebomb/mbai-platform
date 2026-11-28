@@ -5,7 +5,7 @@ title: "Qwen3-TTS VoiceDesign：用一句话造音色"
 description: >-
   输入一句音色描述（如「19 岁女生，清脆甜美，带笑意，语速中等」），生成一个新音色。
   产物是**声音卡**：output.wav + 同目录 output.txt（逐字文本）。把这两个文件按
-  <名字>.wav / <名字>.txt 放进音色目录，CosyVoice3 的所有 TTS 变体就能拿它念书。
+  <名字>.wav / <名字>.txt 放进音色目录，CosyVoice3 的所有 TTS 变体或 qwen3-tts-base 就能拿它念书。
   定位与 blend 互补：blend 只能在已有真人之间插值，VoiceDesign 能无中生有（不受音色库限制）。
   代价：生成的是合成语音，本身带一点「模型味」；每张卡约 25 s（含模型加载）。
 model_id: qwen3-tts-voicedesign

@@ -1,7 +1,7 @@
 """Qwen3-TTS VoiceDesign：用一句自然语言描述造一个新音色。
 
-这不是 TTS 变体，是「音色工厂」：产出的是**声音卡**（wav + 同名的 .txt 逐字文本），
-把卡丢进音色目录，CosyVoice3 就能拿它念书（平台里所有 TTS 变体的 voice 参数都吃这个格式）。
+本脚本不是 TTS 变体，只负责 VoiceDesign「造卡」：产出 **声音卡**（wav + 同名 .txt 逐字文本）。
+把卡丢进音色目录，CosyVoice3 或 qwen3-tts-base 都能拿它念书（voice 参数统一吃这个格式）。
 
 为什么卡片要单独再合成一段：
 VoiceDesign 的产物是一段语音，不是 embedding。要让它能被别的引擎复用一个稳定音色，

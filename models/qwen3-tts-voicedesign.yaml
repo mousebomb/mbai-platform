@@ -20,5 +20,6 @@ notes: >-
     2) HF_ENDPOINT=https://hf-mirror.com + HF_HUB_DISABLE_XET=1 下两个目录：
        Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign  → <你的模型目录>/
        Qwen/Qwen3-TTS-Tokenizer-12Hz        → <你的模型目录>/
-  用途：只做「造声音卡」（audio.voice_design/qwen3-voice-design），不参与念书。
-  Base 模型（-Base）没有 instruct，不能给克隆音色下情绪指令，因此没接。
+  用途：VoiceDesign 权重只做「造声音卡」（audio.voice_design/qwen3-voice-design）。
+  Base 权重没有 instruct，已接入 audio.tts/qwen3-tts-base 做零样本念书；
+  需要情绪指令时仍使用 CosyVoice3。

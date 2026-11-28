@@ -93,8 +93,9 @@ npm --prefix apps/web run build
 uv run mbai doctor
 ```
 
-**可选：音频引擎（CosyVoice2）**。图片/视频之外的 `audio.tts` / `audio.voice_clone` /
-`audio.voice_design` 三个变体都要它，独立 conda 环境 + 4.8 GB 模型：
+**可选：音频引擎（CosyVoice2）**。CosyVoice 系的 `audio.tts` / `audio.voice_clone` /
+`audio.voice_design` 变体需要它，独立 conda 环境 + 4.8 GB 模型；
+`audio.tts/qwen3-tts-base` 使用独立的 `qwen3tts` 环境，不依赖 CosyVoice 推理：
 
 ```powershell
 # clone 固定 commit + 建 conda 环境 + 装 torch cu121 与锁定依赖 + 下模型 + 写 .env
@@ -352,21 +353,23 @@ FramePack 是个 Gradio 应用，但它把推理都放在 `diffusers_helper/` �
 3. **速度是分钟级。** 实测 2 秒片（2 节 × 25 步）约 14 分钟，1 秒片（1 节 × 10 步）约 6 分钟
    （其中模型加载 ~2 分钟）。`timeout_sec` 给了 3600。
 
-## 4.3 两个 CosyVoice 并存（2.0 做 blend，3.0 做 TTS）
+## 4.3 两个 CosyVoice 并存（2.0 做 blend，3.0 做 TTS）+ Qwen3 Base
 
 | 用途 | 引擎 | conda 环境 | 变体 |
 |---|---|---|---|
 | 声纹插值 | CosyVoice2 | `cosyvoice` | `audio.voice_design/blend` |
 | 凭空造音色 | Qwen3-TTS VoiceDesign | `qwen3tts` | `audio.voice_design/qwen3-voice-design` |
-| 长文朗读 | CosyVoice3 | `cosyvoice3` | `audio.tts/cosyvoice3-segmented` |
+| 长文朗读 + 情绪指令 | CosyVoice3 | `cosyvoice3` | `audio.tts/cosyvoice3-segmented` |
 | 存量朗读 | CosyVoice2 | `cosyvoice` | `audio.tts/cosyvoice2*` |
+| 现有音色零样本念书 | Qwen3-TTS Base | `qwen3tts` | `audio.tts/qwen3-tts-base` |
 
 - **不需要新增适配器**：`cli` 适配器只负责起进程，用哪个模型是命令里的路径问题。
-  引擎由 manifest 的占位符选：`{cosyvoice_python}` 或 `{cosyvoice3_python}`（settings 提供）。
-- 两边是**不同仓库 + 不同 conda 环境**，互不覆盖；换机器用 `.env` 覆盖
-  `PLATFORM_COSYVOICE3_PYTHON` / `_HOME` / `_MODEL`。
-- **桥是「声音卡」**：blend 产出固化成 `ref.wav + .txt`，3.0 当普通参考音频用。
-  所以换 TTS 引擎不用重做 blend（今天 v3 批次里的 `f_stu_2` 就是 2.0 blend 出来的卡 + 3.0 渲染）。
+  引擎由 manifest 的占位符选：`{cosyvoice_python}` / `{cosyvoice3_python}` / `{qwen3_tts_python}`。
+- 各引擎是**不同仓库 + 不同 conda 环境**，互不覆盖；换机器用 `.env` 覆盖对应路径。
+- **桥是「声音卡」**：blend / VoiceDesign 产出固化成 `ref.wav + .txt`，CosyVoice3 或
+  Qwen3 Base 都当普通参考音频用。所以换 TTS 引擎不用重做声音卡。
+- **Qwen3 Base 没有 instruct**：只暴露 `voice` + `text`，适合不需要情绪指令的零样本配音；
+  跑前用 `free_comfy_vram: true` 卸载 ComfyUI，避免 12 GB 卡上争显存。
 - **3.0 的注音是替换语义**：`微[x][ūn]` 对；`微醺[x][ūn]` 会把原字和注音各念一遍（「微熏熏」）；
   `[xi][ūn]` 也不行——x 组韵母是 ü，声母只写 `x`。
 - **坑**：3.0 的指令必须走 `inference_instruct2`；把指令文案塞进 `inference_zero_shot` 的
@@ -378,7 +381,7 @@ FramePack 是个 Gradio 应用，但它把推理都放在 `diffusers_helper/` �
 ### VoiceDesign 造卡的两个硬约束
 
 1. **产物是声音卡，不是 embedding**：`output.wav` + 同目录 `output.txt`（逐字文本）。
-   复制成 `<名字>.wav` / `<名字>.txt` 放进音色目录，CosyVoice3 就能直接念。
+   复制成 `<名字>.wav` / `<名字>.txt` 放进音色目录，CosyVoice3 或 Qwen3 Base 就能直接念。
 2. **描述里的性别/音高不可靠，必须量化复核**。实测同一批描述：
    「19 岁男生，清亮干净的少年音」→ F0 **251 Hz**（生成成女声）；
    「19 岁女生，音调偏高」→ **341 Hz**（童声）。改成「男性，音高偏低，胸腔共鸣」→ 172 Hz、
@@ -936,6 +939,9 @@ uv run python scripts\smoke-test.py <变体>    # 端到端
   2. `JoinImageWithAlpha` 内部是 `alpha = 1.0 - mask`，即**它要的是「变透明的区域」**，
      所以要接一个 `InvertMask`，直接把 `RemoveBackground` 的 mask 连上去会抠出背景、留下前景的洞
 
+- **Qwen3-TTS Base 不支持情绪指令**：`audio.tts/qwen3-tts-base` 只传 `voice` + `text`，
+  直接复用现有声音卡；需要 instruct 时用 CosyVoice3。短句端到端实测 36.6 s（含加载），
+  跑前会卸载 ComfyUI 模型
 - **ASR 的 GPU 版在短音频上不划算**：见 §4.4 的实测数据，默认用 `sensevoice-cpu`；
   `sensevoice-batch` 只在单条音频很长、或一次几百条时才考虑
 - **ASR 依赖两个独立 venv**，解释器路径只能写 `.env`（`PLATFORM_ASR_PYTHON` /

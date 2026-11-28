@@ -1,9 +1,11 @@
 # 有声书 Agent SOP（文本预处理 → 调平台合成）
 
-给"把小说变成有声书"的 Agent 看。平台只负责「一段文本 + 一个音色 + 一句指令 → 一个 wav」，
-**所有需要理解内容的判断都在这里**。照这份 SOP 做，才能听得出是"朗读"而不是"念字"。
+给"把小说变成有声书"的 Agent 看。平台只负责「一段文本 + 一个音色 → 一个 wav」，
+CosyVoice 变体可再带一句情绪指令；**所有需要理解内容的判断都在这里**。
+照这份 SOP 做，才能听得出是"朗读"而不是"念字"。
 
-- 适用能力：`audio.tts/cosyvoice2-segmented`（首选，逐句）、`audio.tts/cosyvoice2-instruct`
+- 适用能力：`audio.tts/cosyvoice2-segmented`（首选，逐句）、`audio.tts/cosyvoice2-instruct`、
+  `audio.tts/cosyvoice3-segmented`（情绪指令）、`audio.tts/qwen3-tts-base`（无指令零样本）
 - 相关文档：`AGENTS.md` §5.3（manifest 契约）、日志仓库的 `2026-10-27_PC_tts-instruct.md`（instruct 用法与实测）
 
 ---
@@ -25,8 +27,8 @@
  ├─ 2. 角色识别（谁在说话 → 音色映射）
  ├─ 3. 发音替换（网络用语、多音字、数字）
  ├─ 4. 消歧（省略号 / 破折号 / 括号补充语）
- ├─ 5. 按情绪分段（一段一个 instruct）
- ├─ 6. 逐句合成（cosyvoice2-segmented）
+ ├─ 5. 按情绪分段（CosyVoice 一段一个 instruct；Qwen3 Base 跳过）
+ ├─ 6. 逐句合成（cosyvoice2-segmented / qwen3-tts-base）
  └─ 7. 自检 + 合并
 ```
 
@@ -60,7 +62,8 @@ roles:
 
 规则：
 
-1. **对话行**用该角色的音色 + 该角色的 instruct；**当作旁白念会串味**。
+1. **对话行**用该角色的音色；CosyVoice 再带该角色的 instruct，Qwen3 Base 不传 instruct。
+   **当作旁白念会串味**。
 2. **未登记的角色**一律走旁白音色，并在输出日志里记一条（别静默降级，否则后面查不出来）。
 3. **同一段里连续多句同角色**，可以合并成一个任务，但**不要跨情绪合并**（见第 5 步）。
 4. 音色必须有区分度：男声只有 118 / 134 Hz 两个时，两个男性角色会听混。加角色前先确认
@@ -268,6 +271,14 @@ gap_sentence: 0.38     # 句末停顿；0.25~0.5 像朗读，>0.6 一句一顿
 speed: 1.0
 段间停顿: 0.5
 段长: 100~500 字
+```
+
+不需要情绪指令时改用 Qwen3 Base，参数只有 `voice` + `text`，不要传 `instruct`：
+
+```yaml
+variant: qwen3-tts-base
+voice: <现有音色名>
+text: <合成文本>
 ```
 
 调参顺序：**先调 instruct（影响最大）→ 再调注音/消歧 → 最后微调停顿**。

@@ -73,7 +73,7 @@ capabilities:
   - id: audio.tts
     title: 语音合成
     stage: M3
-    note: 已有 4 个变体（零样本 / 情感指令 / 分段 / CosyVoice3 长文）
+    note: 已有 5 个变体（CosyVoice2/3 + Qwen3-TTS Base 零样本，支持现有音色复用）
   - id: audio.asr
     title: 语音转写
     stage: M2
