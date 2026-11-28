@@ -77,6 +77,27 @@ export default function App() {
   const [offline, setOffline] = useState(false);
   // 「送去超分」等跨面板预填：切变体后由下面的 effect 合并进表单
   const prefillRef = useRef<Record<string, string> | null>(null);
+  // 音色试听全局只保留一条：快速切换时先停掉上一条，避免多段音频重叠
+  const voicePreviewRef = useRef<HTMLAudioElement | null>(null);
+  const stopVoicePreview = useCallback(() => {
+    voicePreviewRef.current?.pause();
+    voicePreviewRef.current = null;
+  }, []);
+  const previewVoice = useCallback((name: string) => {
+    stopVoicePreview();
+    if (!name) return;
+    const audio = new Audio(`/v1/voices/${encodeURIComponent(name)}/audio`);
+    voicePreviewRef.current = audio;
+    audio.onended = () => {
+      if (voicePreviewRef.current === audio) voicePreviewRef.current = null;
+    };
+    audio.play().catch(() => {
+      // 浏览器拦了就算了，不影响选择；下一次切换仍会先 pause
+    });
+  }, [stopVoicePreview]);
+
+  // 组件卸载时停掉试听，避免离开页面后声音继续响
+  useEffect(() => stopVoicePreview, [stopVoicePreview]);
 
   const variant = useMemo(
     () => variants.find((v) => `${v.capability}/${v.variant}` === selected),
@@ -85,6 +106,7 @@ export default function App() {
 
   // 变体切换时用 manifest 里的默认值重置表单；跨面板预填（送去超分）优先
   useEffect(() => {
+    stopVoicePreview();
     if (!variant) return;
     const next: Record<string, string> = {};
     for (const [name, spec] of Object.entries(variant.inputs)) {
@@ -97,7 +119,7 @@ export default function App() {
     setForm(next);
     setAssets({});
     setUploading({});
-  }, [variant]);
+  }, [variant, stopVoicePreview]);
 
   const loadHealth = useCallback(async () => {
     try {
@@ -400,6 +422,7 @@ export default function App() {
                 spec={spec}
                 value={form[name] ?? ""}
                 onChange={setField}
+                onVoicePreview={previewVoice}
                 asset={assets[name]}
                 uploading={!!uploading[name]}
                 onFile={uploadFile}
@@ -578,6 +601,7 @@ function Field({
   spec,
   value,
   onChange,
+  onVoicePreview,
   asset,
   uploading,
   onFile,
@@ -587,6 +611,7 @@ function Field({
   spec: InputSpec;
   value: string;
   onChange: (name: string, value: string) => void;
+  onVoicePreview?: (name: string) => void;
   asset?: Asset;
   uploading?: boolean;
   onFile?: (name: string, file: File) => void;
@@ -705,14 +730,8 @@ function Field({
           value={value}
           onChange={(e) => {
             onChange(name, e.target.value);
-            // 选音色就试听一次参考音频；change 事件来自用户操作，一般不算自动播放拦截
-            if (spec.type === "voice" && e.target.value) {
-              new Audio(`/v1/voices/${encodeURIComponent(e.target.value)}/audio`)
-                .play()
-                .catch(() => {
-                  /* 浏览器拦了就算了，不影响选择 */
-                });
-            }
+            // 选音色就试听一次；统一入口会先停掉上一条，快速切换也不会重叠
+            if (spec.type === "voice") onVoicePreview?.(e.target.value);
           }}
         >
           {spec.options.map((opt) => (
