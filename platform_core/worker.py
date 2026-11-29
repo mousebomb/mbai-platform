@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import time
 
 from .adapters import get_adapter
@@ -48,6 +49,11 @@ class Worker:
             spec = registry.get(job.capability, job.variant)
             # 只接受注册表中已声明的参数，防止前端塞入任意字段改工作流
             params = resolve_params(spec, job.params)
+            # 负 seed 表示随机。必须在写回任务记录前物化，保证后续复现用的是实际注入工作流的值。
+            # 只回写 seed，不替换整个 job.params：后面还要把素材 ID 转成绝对路径。
+            if params.get("seed", 0) < 0:
+                params["seed"] = random.randint(0, 2**53)
+                job.params["seed"] = params["seed"]
             # image / audio / video / mask 参数存的是素材或产物引用（ast_/art_），
             # 这里解析成绝对路径再交给适配器；适配器不碰数据库/资产目录，只认文件路径。
             # multiple: true 时是数组
