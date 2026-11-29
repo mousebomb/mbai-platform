@@ -1,0 +1,93 @@
+capability: image.controlnet
+variant: z-image-turbo-depth
+version: v1
+title: "Z-Image Turbo Depth ControlNet Lite"
+description: >-
+  用 Z-Image Turbo Fun ControlNet Union 2.1 Lite 的深度条件约束构图、透视和物体位置，再由 prompt 完成材质与风格。
+  8 步蒸馏控制补丁，ComfyUI 原生 ModelPatchLoader + ZImageFunControlnet 路径。
+model_id: z-image-turbo-fun-controlnet-lite
+workflow: workflow.json
+engine: comfy
+maturity: L1
+
+inputs:
+  depth:
+    type: image
+    required: true
+  prompt:
+    type: prompt
+    required: true
+  negative_prompt:
+    type: string
+    default: ""
+  width:
+    type: int
+    default: 1024
+    min: 512
+    max: 2048
+    multiple_of: 16
+  height:
+    type: int
+    default: 1024
+    min: 512
+    max: 2048
+    multiple_of: 16
+  steps:
+    type: int
+    default: 8
+    min: 4
+    max: 30
+  seed:
+    type: int
+    default: -1
+  controlnet_strength:
+    type: float
+    default: 0.8
+    min: 0.0
+    max: 2.0
+  controlnet_start_percent:
+    type: float
+    default: 0.0
+    min: 0.0
+    max: 1.0
+  controlnet_end_percent:
+    type: float
+    default: 1.0
+    min: 0.0
+    max: 1.0
+
+model_bind:
+  diffusion_model: "1.inputs.unet_name"
+  text_encoder: "3.inputs.clip_name"
+  vae: "8.inputs.vae_name"
+  model_patch: "11.inputs.name"
+
+bindings:
+  "13.inputs.image": depth
+  "4.inputs.text": prompt
+  "5.inputs.text": negative_prompt
+  "6.inputs.width": width
+  "6.inputs.height": height
+  "7.inputs.seed": seed
+  "7.inputs.steps": steps
+  "7.inputs.cfg": cfg
+  "7.inputs.sampler_name": sampler_name
+  "7.inputs.scheduler": scheduler
+  "12.inputs.strength": controlnet_strength
+  "12.inputs.start_percent": controlnet_start_percent
+  "12.inputs.end_percent": controlnet_end_percent
+  "2.inputs.shift": shift
+
+constants:
+  shift: 3
+  cfg: 1.0
+  sampler_name: res_multistep
+  scheduler: simple
+
+guidance:
+  when_to_use: >-
+    需要 Depth/Canny/姿态等结构条件，并希望比 SD1.5 更好的画质；Z-Image Turbo 8 步速度快，适合批量抽卡。
+  avoid_when: >-
+    需要极高精度几何保持时先跑对比；Lite 控制层较少，复杂遮挡和细长物体可能弱于完整版。
+  cost: >-
+    控制补丁 2.02GB；复用平台已有 Z-Image Turbo INT8、Qwen3 4B 与 AE VAE。建议 1024 分辨率、8 步、强度 0.65~0.8。

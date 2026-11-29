@@ -1,0 +1,99 @@
+capability: image.controlnet
+variant: moss-color-depth
+version: v1
+title: "MOSS-Image 颜色/深度控制"
+description: >-
+  用 MOSS-Image Color/Depth Control LoRA 读取深度图，约束物体位置、尺度、姿态和前后关系，再由 prompt 决定材质、颜色与场景。
+  特别适合 3D 白模/人偶渲染图风格化；ComfyUI 原生 MOSSImageControl 路径。
+model_id: moss-image-color-depth-control
+workflow: workflow.json
+engine: comfy
+maturity: L1
+
+inputs:
+  depth:
+    type: image
+    required: true
+  prompt:
+    type: prompt
+    required: true
+  negative_prompt:
+    type: string
+    default: "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
+  width:
+    type: int
+    default: 1024
+    min: 512
+    max: 2048
+    multiple_of: 16
+  height:
+    type: int
+    default: 1024
+    min: 512
+    max: 2048
+    multiple_of: 16
+  steps:
+    type: int
+    default: 25
+    min: 10
+    max: 50
+  cfg:
+    type: float
+    default: 2.5
+  seed:
+    type: int
+    default: -1
+  sampler_name:
+    type: string
+    default: er_sde
+  scheduler:
+    type: string
+    default: simple
+  controlnet_strength:
+    type: float
+    default: 1.0
+    min: 0.0
+    max: 10.0
+  controlnet_start_percent:
+    type: float
+    default: 0.0
+    min: 0.0
+    max: 1.0
+  controlnet_end_percent:
+    type: float
+    default: 0.6
+    min: 0.0
+    max: 1.0
+
+model_bind:
+  diffusion_model: "1.inputs.unet_name"
+  text_encoder: "2.inputs.clip_name"
+  vae: "3.inputs.vae_name"
+  lora: "16.inputs.lora_name"
+
+bindings:
+  "19.inputs.image": depth
+  "4.inputs.text": prompt
+  "5.inputs.text": negative_prompt
+  "6.inputs.width": width
+  "6.inputs.height": height
+  "7.inputs.seed": seed
+  "7.inputs.steps": steps
+  "7.inputs.cfg": cfg
+  "7.inputs.sampler_name": sampler_name
+  "7.inputs.scheduler": scheduler
+  "17.inputs.strength": controlnet_strength
+  "17.inputs.start_percent": controlnet_start_percent
+  "17.inputs.end_percent": controlnet_end_percent
+  "16.inputs.strength_model": lora_strength
+
+constants:
+  lora_strength: 1.0
+
+guidance:
+  when_to_use: >-
+    3D 白模、人偶、产品渲染图需要保持布局和深度关系，同时替换材质、服装、颜色或风格；颜色区域图可选，当前变体先只暴露深度。
+  avoid_when: >-
+    需要像素级无损抠图不要用；它是条件生成，不是透明抠图。复杂配饰与前后遮挡仍可能漂移。
+  cost: >-
+    控制 LoRA 313MB；复用 MOSS SFT INT8、Qwen3.5 9B W4A8 与 FLUX.2 small VAE。1024/25 步，控制默认到 60% 后释放表面细节。

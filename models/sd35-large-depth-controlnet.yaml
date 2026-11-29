@@ -1,0 +1,29 @@
+id: sd35-large-depth-controlnet
+name: SD3.5 Large FP8 + Depth ControlNet
+family: stable-diffusion-3.5
+kind: quantized
+license: stability-community
+commercial_ok: false
+vram_profile: degraded
+files:
+  checkpoint: checkpoints/sd3.5_large_fp8_scaled.safetensors
+  control_net: controlnet/sd3.5_large_controlnet_depth.safetensors
+lineage:
+  base: stable-diffusion-3.5-large
+  quant: fp8_scaled
+  control: stabilityai/stable-diffusion-3.5-controlnets
+source:
+  type: huggingface
+  repo: Comfy-Org/stable-diffusion-3.5
+  files:
+    - remote: sd3.5_large_fp8_scaled.safetensors
+      local: checkpoints/sd3.5_large_fp8_scaled.safetensors
+      min_gb: 13.9
+    - repo: Comfy-Org/stable-diffusion-3.5-controlnets
+      remote: split_files/controlnet/sd3.5_large_controlnet_depth.safetensors
+      local: controlnet/sd3.5_large_controlnet_depth.safetensors
+      min_gb: 8.0
+notes: >-
+  Stability AI 官方 SD3.5 Large Depth ControlNet，Comfy-Org FP8/ControlNet 重打包。
+  FP8 checkpoint 已包含 MODEL/CLIP/VAE；本平台直接接收渲染器深度图，不使用 Lotus 自动深度模型。
+  授权按 Stability Community License 核对，commercial_ok 保守标 false。

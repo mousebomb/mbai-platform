@@ -1,0 +1,37 @@
+id: z-image-turbo-fun-controlnet-lite
+name: Z-Image Turbo + Fun ControlNet Union 2.1 Lite 2602
+family: z-image
+kind: quantized
+license: apache-2.0
+commercial_ok: true
+vram_profile: degraded
+files:
+  diffusion_model: diffusion_models/z_image_turbo_int8_convrot.safetensors
+  text_encoder: text_encoders/qwen_3_4b_fp8_mixed.safetensors
+  vae: vae/ae.safetensors
+  model_patch: model_patches/Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2602-8steps.safetensors
+lineage:
+  base: z_image_turbo_bf16
+  quant: int8_convrot
+  control: alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2602-8steps
+source:
+  type: huggingface
+  repo: Comfy-Org/Z-Image-Turbo
+  files:
+    - remote: split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors
+      local: diffusion_models/z_image_turbo_int8_convrot.safetensors
+      min_gb: 5.5
+    - remote: split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors
+      local: text_encoders/qwen_3_4b_fp8_mixed.safetensors
+      min_gb: 5.0
+    - remote: split_files/vae/ae.safetensors
+      local: vae/ae.safetensors
+      min_gb: 0.2
+    - repo: alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1
+      remote: Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2602-8steps.safetensors
+      local: model_patches/Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2602-8steps.safetensors
+      min_gb: 1.9
+notes: >-
+  Z-Image Turbo 8 步蒸馏底座 + Alibaba PAI Union ControlNet Lite 2602。
+  支持 Depth、Canny、HED、Pose、MLSD、Scribble、Gray 与 inpaint；Lite 只注入 3 个控制层，优先给 12GB 卡使用。
+  控制补丁必须放 model_patches/，由 ModelPatchLoader + ZImageFunControlnet 应用。

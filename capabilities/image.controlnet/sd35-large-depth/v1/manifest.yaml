@@ -1,0 +1,83 @@
+capability: image.controlnet
+variant: sd35-large-depth
+version: v1
+title: "SD3.5 Large Depth ControlNet"
+description: >-
+  用 Stability AI 官方 SD3.5 Large Depth ControlNet 约束深度、透视和物体布局，再由 prompt 完成材质与风格。
+  FP8 单检查点已包含 CLIP/VAE；直接使用外部深度图，不依赖 Lotus 预处理模型。
+model_id: sd35-large-depth-controlnet
+workflow: workflow.json
+engine: comfy
+maturity: L1
+
+inputs:
+  depth:
+    type: image
+    required: true
+  prompt:
+    type: prompt
+    required: true
+  negative_prompt:
+    type: string
+    default: ""
+  steps:
+    type: int
+    default: 20
+    min: 10
+    max: 50
+  cfg:
+    type: float
+    default: 7.0
+  seed:
+    type: int
+    default: -1
+  sampler_name:
+    type: string
+    default: euler
+  scheduler:
+    type: string
+    default: normal
+  controlnet_strength:
+    type: float
+    default: 0.7
+    min: 0.0
+    max: 2.0
+  controlnet_start_percent:
+    type: float
+    default: 0.0
+    min: 0.0
+    max: 1.0
+  controlnet_end_percent:
+    type: float
+    default: 1.0
+    min: 0.0
+    max: 1.0
+
+model_bind:
+  checkpoint: "2.inputs.ckpt_name"
+  control_net: "5.inputs.control_net_name"
+
+bindings:
+  "1.inputs.image": depth
+  "3.inputs.text": prompt
+  "4.inputs.text": negative_prompt
+  "8.inputs.seed": seed
+  "8.inputs.steps": steps
+  "8.inputs.cfg": cfg
+  "8.inputs.sampler_name": sampler_name
+  "8.inputs.scheduler": scheduler
+  "7.inputs.strength": controlnet_strength
+  "7.inputs.start_percent": controlnet_start_percent
+  "7.inputs.end_percent": controlnet_end_percent
+  "8.inputs.denoise": denoise
+
+constants:
+  denoise: 1.0
+
+guidance:
+  when_to_use: >-
+    需要官方厂商发布、ComfyUI 原生的 Depth ControlNet，且接受 SD3.5 Large 的模型体积与换页开销。
+  avoid_when: >-
+    12GB 卡上不要跑高分辨率批量任务；FP8 底座仍明显大于 Z-Image/MOSS。授权商用前需核对 Stability Community License。
+  cost: >-
+    底座 14.93GB + Depth ControlNet 8.65GB；无额外文本编码器/VAE 下载。直接深度输入，输出尺寸随深度图。

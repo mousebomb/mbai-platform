@@ -1,0 +1,35 @@
+id: moss-image-color-depth-control
+name: MOSS-Image SFT + Color/Depth Control
+family: moss-image
+kind: quantized
+license: apache-2.0
+commercial_ok: true
+vram_profile: degraded
+files:
+  diffusion_model: diffusion_models/moss_image_sft_int8_convrot.safetensors
+  text_encoder: text_encoders/qwen3.5_9b_w4a8_gptq.safetensors
+  vae: vae/flux2-vae_small.safetensors
+  lora: loras/moss_image_color_depth_control.safetensors
+lineage:
+  base: moss_image_sft_int8_convrot
+  control: darask0/MOSS-Image-color-depth-control
+source:
+  type: huggingface
+  repo: Comfy-Org/MOSS-Image
+  files:
+    - remote: diffusion_models/moss_image_sft_int8_convrot.safetensors
+      local: diffusion_models/moss_image_sft_int8_convrot.safetensors
+      min_gb: 4.8
+    - remote: text_encoders/qwen3.5_9b_w4a8_gptq.safetensors
+      local: text_encoders/qwen3.5_9b_w4a8_gptq.safetensors
+      min_gb: 6.5
+    - remote: vae/flux2-vae_small.safetensors
+      local: vae/flux2-vae_small.safetensors
+      min_gb: 0.2
+    - remote: loras/moss_image_color_depth_control.safetensors
+      local: loras/moss_image_color_depth_control.safetensors
+      min_gb: 0.3
+notes: >-
+  MOSS-Image SFT INT8 + darask0 Color/Depth Control LoRA（Comfy-Org 重打包）。
+  深度图近处白、远处黑；颜色图每个区域一种纯色，颜色只作为区域 ID。
+  控制适配器是社区作品，不是 OpenMOSS 官方模型；ComfyUI 已原生集成 MOSSImageControl。

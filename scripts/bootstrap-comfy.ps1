@@ -84,7 +84,7 @@ Write-Host '[2/5] write extra_model_paths.yaml'
 # ComfyUI 认的目录键。少写一个键 = 那类模型直接不可见，所以按全集写
 $keys = @(
     'checkpoints', 'clip', 'clip_vision', 'configs', 'controlnet', 'diffusion_models',
-    'embeddings', 'gligen', 'hypernetworks', 'loras', 'photomaker', 'style_models',
+    'embeddings', 'gligen', 'hypernetworks', 'loras', 'model_patches', 'photomaker', 'style_models',
     'text_encoders', 'unet', 'upscale_models', 'vae', 'vae_approx',
     'animatediff_models', 'animatediff_motion_lora',
     'insightface', 'facerestore_models', 'sams', 'sam2', 'onnx',

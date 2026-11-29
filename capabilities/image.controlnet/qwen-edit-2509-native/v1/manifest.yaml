@@ -1,0 +1,71 @@
+capability: image.controlnet
+variant: qwen-edit-2509-native
+version: v1
+title: "Qwen-Image-Edit 2509 原生深度/边缘条件"
+description: >-
+  用 Qwen-Image-Edit 2509 的多图原生条件输入做结构控制：原图走 image1，深度图、边缘图或骨架图走 image2。
+  这是编辑模型内置的多图条件，不是外接 ControlNet 权重；适合先做零新增权重的保结构风格化验证。
+model_id: qwen-image-edit-2509
+workflow: workflow.json
+engine: comfy
+maturity: L1
+
+inputs:
+  image:
+    type: image
+    required: true
+  control_image:
+    type: image
+    required: true
+  prompt:
+    type: prompt
+    required: true
+  negative_prompt:
+    type: string
+    default: ""
+  steps:
+    type: int
+    default: 4
+    min: 4
+    max: 30
+  cfg:
+    type: float
+    default: 1.0
+  seed:
+    type: int
+    default: -1
+  sampler_name:
+    type: string
+    default: euler
+  scheduler:
+    type: string
+    default: simple
+
+model_bind:
+  diffusion_model: "4.inputs.unet_name"
+  text_encoder: "9.inputs.clip_name"
+  vae: "8.inputs.vae_name"
+  lora: "5.inputs.lora_name"
+
+bindings:
+  "1.inputs.image": image
+  "15.inputs.image": control_image
+  "10.inputs.prompt": prompt
+  "11.inputs.prompt": negative_prompt
+  "12.inputs.seed": seed
+  "12.inputs.steps": steps
+  "12.inputs.cfg": cfg
+  "12.inputs.sampler_name": sampler_name
+  "12.inputs.scheduler": scheduler
+  "6.inputs.shift": shift
+
+constants:
+  shift: 3
+
+guidance:
+  when_to_use: >-
+    已有原图和深度/边缘/骨架条件图，想保持空间结构同时替换材质、颜色或风格；适合先做零权重成本的 A/B。
+  avoid_when: >-
+    需要硬性像素级几何约束时不要把它当标准 ControlNet；它依赖编辑模型对多图条件的理解，复杂场景仍可能漂移。
+  cost: >-
+    复用现有 Qwen-Image-Edit 2509 FP8 + Lightning 4 步 LoRA，无新增权重；12GB 显存靠 DynamicVRAM 换页。
