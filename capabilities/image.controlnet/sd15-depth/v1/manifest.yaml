@@ -1,0 +1,95 @@
+capability: image.controlnet
+variant: sd15-depth
+version: v1
+title: "SD1.5 深度 ControlNet 白模风格化"
+description: >-
+  用 3D 渲染器直接产出的深度图约束 SD1.5 出图，保留透视和物体结构，再通过 prompt 上色与风格化。
+  底座检查点从 SD1.5 社区池运行时选择；不依赖 comfyui_controlnet_aux。
+model_id: sd15-depth-controlnet
+workflow: workflow.json
+engine: comfy
+maturity: L1
+
+inputs:
+  depth:
+    type: image
+    required: true
+  prompt:
+    type: prompt
+    required: true
+  checkpoint:
+    type: checkpoint
+    required: true
+    options_from: checkpoints/sd15
+    default: 'sd15\realisticVisionV20_v20.safetensors'
+  width:
+    type: int
+    default: 512
+    min: 256
+    max: 1024
+    multiple_of: 64
+  height:
+    type: int
+    default: 512
+    min: 256
+    max: 1024
+    multiple_of: 64
+  steps:
+    type: int
+    default: 20
+    min: 4
+    max: 60
+  cfg:
+    type: float
+    default: 7.0
+  seed:
+    type: int
+    default: -1
+  sampler_name:
+    type: string
+    default: dpmpp_2m
+  scheduler:
+    type: string
+    default: karras
+  controlnet_strength:
+    type: float
+    default: 0.8
+    min: 0.0
+    max: 2.0
+  controlnet_start_percent:
+    type: float
+    default: 0.0
+    min: 0.0
+    max: 1.0
+  controlnet_end_percent:
+    type: float
+    default: 1.0
+    min: 0.0
+    max: 1.0
+
+model_bind:
+  control_net: "46.inputs.control_net_name"
+
+bindings:
+  "45.inputs.image": depth
+  "57.inputs.text": prompt
+  "4.inputs.ckpt_name": checkpoint
+  "106.inputs.width": width
+  "106.inputs.height": height
+  "56.inputs.seed": seed
+  "56.inputs.steps": steps
+  "56.inputs.cfg": cfg
+  "56.inputs.sampler_name": sampler_name
+  "56.inputs.scheduler": scheduler
+  "61.inputs.strength": controlnet_strength
+  "61.inputs.start_percent": controlnet_start_percent
+  "61.inputs.end_percent": controlnet_end_percent
+
+guidance:
+  when_to_use: >-
+    需要严格保留 3D 白模透视、物体位置和轮廓，同时上色或风格化；深度图由渲染器直接提供。
+  avoid_when: >-
+    没有深度图、需要任意重绘构图，或追求高画质时不要用；SD1.5 原生分辨率以 512 为主。
+  cost: >-
+    RTX 3060 12GB 实测峰值占用 4891 MiB、最小空闲 7220 MiB；512×512 / 20 步冷启动约 26.5 秒，
+    热态单张 4.15~6.23 秒。16 位深度图经 LoadImage 转 8 位后梯度相关 0.9970、边缘 IoU 99.61%。

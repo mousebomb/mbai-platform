@@ -17,11 +17,11 @@
 
 | 分组 | 已接能力 | 变体数 |
 |---|---|---|
-| 图片 | 文生图（5 个模型）、指令改图、参考图生图、蒙版重绘、抠图（通用 / 动漫）、超分（2 个）、立绘拆层（分层 PSD） | 14 |
+| 图片 | 文生图（5 个模型）、指令改图、参考图生图、蒙版重绘、抠图（通用 / 动漫）、超分（2 个）、立绘拆层（分层 PSD）、深度 ControlNet | 15 |
 | 音频 | 语音合成（5 个）、音色克隆、音色设计（插值 / 文字造卡）、语音转写（CPU / GPU） | 10 |
 | 视频 | 首帧驱动图生视频（FramePack 分节生成） | 5 |
 
-**14 项能力 / 29 个变体**已接；矩阵里另有 7 项明确标「未接」（ControlNet、换脸、人脸修复、视频延展……），
+**15 项能力 / 30 个变体**已接；矩阵里另有 6 项明确标「未接」（换脸、人脸修复、视频延展……），
 不糊弄。产物有五种形态：图片、视频、音频、文本、二进制文件（PSD / ZIP）。
 每个变体的模型、引擎与选用边界见 [能力清单](#能力清单当前)。
 
@@ -353,6 +353,7 @@ c.images.generate(model="z-image-turbo", prompt="a red lantern on snow", size="5
 | `image.txt2img` | `sd15-community` | A1111 链过来的 SD1.5 检查点（8 个，下拉切换 + 可选 LoRA） | ComfyUI | 图片 |
 | `image.edit` | `qwen-image-edit-2509` | Qwen-Image-Edit 2509 fp8 + Lightning 4 步 | ComfyUI | 图片 |
 | `image.img2img` | `z-image-turbo-i2i` | Z-Image Turbo 6B int8（denoise 控保留度） | ComfyUI | 图片 |
+| `image.controlnet` | `sd15-depth` | SD1.5 社区检查点 + lllyasviel Depth ControlNet（渲染器深度图直接驱动） | ComfyUI | 图片 |
 | `image.inpaint` | `z-image-turbo-inpaint` | Z-Image Turbo 6B int8（蒙版重绘） | ComfyUI | 图片 |
 | `image.matting` | `birefnet` | BiRefNet（输出透明 PNG） | ComfyUI | 透明 PNG |
 | `image.matting` | `rembg-anime` | ISNet Anime（**仅动漫人物**，孔洞/白边明显更干净） | CLI（独立 uv venv） | 透明 PNG |

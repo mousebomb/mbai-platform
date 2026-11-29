@@ -29,7 +29,7 @@ capabilities:
   - id: image.controlnet
     title: ControlNet
     stage: M4
-    note: 未接
+    note: 已接 SD1.5 Depth（3D 渲染器深度图直接驱动）
   - id: image.faceswap
     title: 图片换脸
     stage: M3
