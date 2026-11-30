@@ -29,6 +29,60 @@ const LEVELS: Maturity[] = ["L0", "L1", "L2", "L3"];
 // 作品墙每页条数（按任务分页，一个任务的多个产物会一起出现在同一页）
 const GALLERY_PAGE_SIZE = 12;
 
+// 能力下拉分组：顺序按常用程度排，未登记的新能力仍按原始 ID 显示，不会消失
+const CAPABILITY_LABELS: Record<string, string> = {
+  "image.txt2img": "文生图",
+  "image.img2img": "参考图生图",
+  "image.edit": "图像编辑",
+  "image.inpaint": "蒙版重绘",
+  "image.matting": "抠图",
+  "image.layer_split": "图层分离",
+  "image.controlnet": "结构控制",
+  "image.upscale": "图片超分",
+  "image.faceswap": "图片换脸",
+  "image.face_restore": "人脸修复",
+  "audio.tts": "语音合成",
+  "audio.asr": "语音转写",
+  "audio.voice_clone": "声音克隆",
+  "audio.voice_design": "音色设计",
+  "video.txt2video": "文生视频",
+  "video.img2video": "图生视频",
+  "video.upscale": "视频超分",
+  "video.motion_transfer": "动作迁移",
+  "video.faceswap": "视频换脸",
+  "video.frame_extend": "视频延展",
+  "video.first_last_frame": "首尾帧",
+};
+const CAPABILITY_ORDER = Object.keys(CAPABILITY_LABELS);
+const CAPABILITY_GROUP_LABELS: Record<string, string> = {
+  image: "图像",
+  audio: "音频",
+  video: "视频",
+};
+
+function groupVariants(variants: VariantInfo[]) {
+  const byCapability = new Map<string, VariantInfo[]>();
+  for (const variant of variants) {
+    const items = byCapability.get(variant.capability) ?? [];
+    items.push(variant);
+    byCapability.set(variant.capability, items);
+  }
+
+  const rank = (capability: string) => {
+    const index = CAPABILITY_ORDER.indexOf(capability);
+    return index < 0 ? CAPABILITY_ORDER.length : index;
+  };
+
+  return [...byCapability.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([capability, items]) => {
+      const group = capability.split(".")[0];
+      const groupLabel = CAPABILITY_GROUP_LABELS[group] ?? group;
+      const capabilityLabel = CAPABILITY_LABELS[capability] ?? capability;
+      return { capability, label: `${groupLabel} · ${capabilityLabel}`, variants: items };
+    });
+}
+
 // 顶部按钮复制给本地 Agent 的入口提示词：只依赖 HTTP，不要求启动 MCP
 const AGENT_PROMPT = `你是 mbai-platform 的本地执行 Agent。请先完整读取能力指南：
 http://192.168.50.8:8010/llms.txt
@@ -103,6 +157,7 @@ export default function App() {
     () => variants.find((v) => `${v.capability}/${v.variant}` === selected),
     [variants, selected]
   );
+  const variantGroups = useMemo(() => groupVariants(variants), [variants]);
 
   // 变体切换时用 manifest 里的默认值重置表单；跨面板预填（送去超分）优先
   useEffect(() => {
@@ -405,10 +460,14 @@ export default function App() {
           <label className="field">
             <span>能力变体</span>
             <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-              {variants.map((v) => (
-                <option key={`${v.capability}/${v.variant}`} value={`${v.capability}/${v.variant}`}>
-                  {v.title || `${v.capability} · ${v.variant}`}
-                </option>
+              {variantGroups.map((group) => (
+                <optgroup key={group.capability} label={group.label}>
+                  {group.variants.map((v) => (
+                    <option key={`${v.capability}/${v.variant}`} value={`${v.capability}/${v.variant}`}>
+                      {v.title || `${v.capability} · ${v.variant}`}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>
