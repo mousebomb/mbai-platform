@@ -177,18 +177,41 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap-cosyvoice.ps1
 改成了 `cosyvoice2.yaml`、权重也换成 cache 版，需要更新的代码才认，而平台钉的 commit 只认旧版。
 所以脚本不走 `modelscope` 的 snapshot 接口，改成按 sha 逐个文件下载。
 
-日常运行是**两个进程**：
+日常运行是**一个进程**（引擎由平台按需拉起，见下）：
 
 ```powershell
-# 窗口 A：引擎
-powershell -ExecutionPolicy Bypass -File scripts\start-engine.ps1
-
-# 窗口 B：平台（网页 + API 同一个端口）
+# 平台（网页 + API 同一个端口）；第一次用到 comfy 变体时自动拉起引擎
 uv run mbai serve --host 0.0.0.0 --port 8010
 ```
 
 打开 **http://&lt;本机IP&gt;:8010** 即用。局域网内任何设备同一个地址，不需要再开第二个端口。
 （换机器就换成那台机器的 IP，端口不变。）
+
+### 开机自启（登录后自动起）
+
+已注册一个任务计划程序任务 `mbai-platform`，登录时无窗口启动平台：
+
+```powershell
+# 查看 / 立即运行 / 删除
+Get-ScheduledTask -TaskName mbai-platform
+Start-ScheduledTask -TaskName mbai-platform
+Unregister-ScheduledTask -TaskName mbai-platform -Confirm:$false
+```
+
+它实际调用 `scripts\start-platform.vbs`，用 `wscript` 隐藏控制台窗口，日志写到
+`data\logs\platform.out`（每次登录覆盖）。改仓库位置时**只改 VBS 里的 `root` 一行**，
+任务本身不用动。
+
+三条要注意：
+
+1. **只自启平台，不自启引擎**。引擎由 `engine_supervisor` 按需拉起、闲置回收，
+   自启列表里只有一个进程，排障时少一个变量。
+2. **注销 / 关机会杀掉后台任务**：服务进程在用户会话里。要长跑的任务别在关机前提交。
+3. **任务状态显示 Ready 不代表服务在跑**：VBS 拉起服务后就退出了，任务计划程序不追踪它。
+   判断服务死活看 `Get-NetTCPConnection -LocalPort 8010` 或 `data\logs\platform.out`。
+
+如果暂时想要以前那种手动模式（引擎常驻），把 `.env` 的 `PLATFORM_COMFY_AUTOSTART` 设成
+`false`，再手工跑 `scripts\start-engine.ps1`。
 
 > 引擎必须跑在 torch **cu130** 上，且**不要**加 `--lowvram`：cu128 会让量化算子退回 eager，
 > MOSS-Image 从 1.5 s/it 掉到 6.2 s/it。详见 `docs/moss-image-integration.md`。
@@ -694,7 +717,8 @@ CLI 一次性进程：**首次约 32 秒**（import onnxruntime + 加载 168 MB 
 | `scripts\bootstrap-cosyvoice.ps1` | 还原音频引擎：clone CosyVoice 固定 commit、建 conda 环境、装依赖、下 4.8 GB 模型、写 `.env`（幂等） | 换机器 / 想用 TTS |
 | `scripts\bootstrap-seethrough.ps1` | 还原拆层引擎：clone See-through 固定 commit、建 uv venv、装 torch cu128、修 assets 目录、验 CUDA | 换机器 / 想用拆层 |
 | `scripts\engines\see_through_split.py` | 拆层包装：跑上游推理 → 导层 → 打包 ZIP → 写质检报告 | CLI 适配器调用 |
-| `scripts\start-engine.ps1` | 启动引擎（8188） | 每次开机 |
+| `scripts\start-engine.ps1` | 手工启动引擎（8188），`PLATFORM_COMFY_AUTOSTART=false` 时才需要 | 想常驻引擎时 |
+| `scripts\start-platform.vbs` | 无窗口启动平台，任务计划程序在登录时调用 | 开机自启（自动） |
 | `scripts\engines\asr_transcribe.py` | SenseVoice 转写，输出 `output.jsonl`（CLI 适配器调用，也可手动跑） | 校验 TTS 产物 |
 | `scripts\smoke-test.py` | HTTP + 队列端到端冒烟 | 改完控制平面 |
 | `scripts\test-layout.py` | Layout JSON 版式落位验证 | 改 prompt 注入 |

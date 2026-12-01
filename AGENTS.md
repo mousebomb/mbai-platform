@@ -671,6 +671,11 @@ libx264 重编码 + **原音轨直接 copy**。属于 `cli` 引擎，用平台�
 
 cli 引擎（TTS / 超分 / FramePack）不走这套：一次性子进程，任务结束即退出。
 
+开机自启：任务计划程序任务 `mbai-platform`（`/SC ONLOGON`）→ `scripts\start-platform.vbs`
+→ `wscript` 隐藏窗口启动 `python -m platform_core.cli serve`，日志落 `data\logs\platform.out`。
+**只自启平台，不自启引擎**。两条要注意：任务状态 `Ready` 表示「启动器已退出」，不代表服务在跑
+（看 8010 端口）；注销会杀掉服务进程，正在跑的任务会中断。
+
 ## 5. 契约
 
 ### 5.1 HTTP
