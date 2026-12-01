@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Any
 
@@ -47,15 +48,29 @@ class ComfyAdapter(Adapter):
         # prompt_id → 实时进度（0~0.99）与后台 watcher 任务
         self._progress: dict[str, float] = {}
         self._watchers: dict[str, asyncio.Task[None]] = {}
+        # 探活结果缓存：(取到的时间, 结果)。引擎按需启动后常处于离线状态，
+        # 前端每 15 秒轮询一次，没必要每次都真连一遍
+        self._health_cache: tuple[float, dict] | None = None
+        self._health_ttl = 10.0
 
     async def health(self) -> dict:
-        """探活。失败也返回结构化 dict，调用方不用 try/except。"""
+        """探活。失败也返回结构化 dict，调用方不用 try/except。
+
+        结果缓存 10 秒：引擎离线时这里每次都要等满超时，冷启动那 30 秒里
+        页面会被探活拖住。缓存不至于让「引擎刚起来」的反馈延迟太多。
+        """
+        now = time.time()
+        if self._health_cache and now - self._health_cache[0] < self._health_ttl:
+            return self._health_cache[1]
         try:
-            async with ComfyClient(self.url, timeout=5) as client:
+            # 2 秒足够判定「没在听」，再长就是在惩罚离线状态
+            async with ComfyClient(self.url, timeout=2) as client:
                 stats = await client.health()
-            return {"ok": True, "url": self.url, "devices": stats.get("devices")}
+            result = {"ok": True, "url": self.url, "devices": stats.get("devices")}
         except Exception as e:  # noqa: BLE001 - 探活失败要原样上报
-            return {"ok": False, "url": self.url, "error": f"{type(e).__name__}: {e}"}
+            result = {"ok": False, "url": self.url, "error": f"{type(e).__name__}: {e}"}
+        self._health_cache = (now, result)
+        return result
 
     async def submit(self, spec: VariantSpec, params: dict[str, Any], job_id: str) -> str:
         """构建工作流并提交，返回 prompt_id 作为 ref。

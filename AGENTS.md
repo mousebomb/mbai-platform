@@ -641,13 +641,43 @@ libx264 重编码 + **原音轨直接 copy**。属于 `cli` 引擎，用平台�
 后端用 `refs.ref_path` 解析成原路径，不下载也不复制。切换变体时表单会被默认值重置，
 所以预填值先放 `prefillRef`，由「变体变化」那个 effect 合并进去。
 
+## 4.9 引擎按需启动与闲置回收（`engine_supervisor.py`）
+
+**调用方永远不感知引擎存在**：`POST /v1/jobs` 只校验变体/参数/素材，202 入队。
+引擎在不在、是不是 ComfyUI，属于平台内部调度。前端提交按钮不因引擎离线禁用。
+
+打开 `PLATFORM_COMFY_AUTOSTART=true` 后：
+
+| 时机 | 动作 | 代价 |
+|---|---|---|
+| comfy 任务到达、引擎不在线 | 拉起并等就绪（任务 `phase=starting-engine`） | 冷启动约 30 秒 |
+| 闲置 ≥ 300 秒 | `POST /free`，进程保留 | 下次重载 10~15 秒 |
+| 闲置 ≥ 1800 秒 | `/free` 后关进程 | 下次冷启动 30 秒 |
+
+为什么值得：跑完一单后引擎常驻 **9.7 GB 显存 + 24.8 GB 内存**（实测），不会自己还。
+`/free` 拿回 21.5 GB 内存 + 9.7 GB 显存；杀进程再省 3.3 GB。
+
+四条必须记住的：
+
+1. **只杀自己拉起的进程**。`data/comfy.pid` 存 `{pid, start}`，`start` 是进程创建时间
+   （ctypes `GetProcessTimes`）。Windows 复用 pid，只比对 pid 会误杀。手工 `start-engine.ps1`
+   起的引擎没有 pid 文件 → 只 `/free`、不 kill。
+2. **杀之前查引擎自己的 `/queue`**。用户可能直接在 8188 原生界面出图，平台看不见。
+3. **闲置判定粒度 60 秒**（看门循环节拍），实际关停时间 = 阈值向上取整到 60 秒倍数。
+4. **平台重启会把闲置计时归零**，对「每天开机」无害。
+
+`/v1/health` 新增 `comfy_autostart`：前端据此把离线显示成「引擎待机」而不是故障。
+`ComfyAdapter.health` 改成 2 秒超时 + 10 秒缓存，否则引擎离线时页面每轮轮询都被拖住。
+
+cli 引擎（TTS / 超分 / FramePack）不走这套：一次性子进程，任务结束即退出。
+
 ## 5. 契约
 
 ### 5.1 HTTP
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/v1/health` | 引擎状态、注册表错误、缺模型、变体数 |
+| GET | `/v1/health` | 引擎状态、`comfy_autostart`、注册表错误、缺模型、变体数 |
 | GET | `/v1/capabilities` | 所有变体及 `inputs` 元数据（前端据此生成表单） |
 | POST | `/v1/jobs` | 入队，**202**；参数非法当场 422（不等执行到一半才炸） |
 | GET | `/v1/jobs?limit=&offset=&state=` | 列表，按创建时间倒序；`offset` 给作品墙翻历史 |
@@ -680,6 +710,8 @@ libx264 重编码 + **原音轨直接 copy**。属于 `cli` 引擎，用平台�
 - 删除只允许终态：排队/执行中删掉后执行器仍会回写该任务，变成「删了又冒出来」的幽灵记录，所以返回 409 让用户先取消
 - `progress` 是 0~0.99 的实时值：comfy 适配器另起一个 websocket watcher 按 `progress` 消息折算，
   连不上就降级为 0（不影响执行）；CLI 引擎仍只有 0/1
+- `phase` 是执行阶段提示（目前只有 `starting-engine`），只在 running 期间可能有值，
+  **不参与状态机**，前端据此显示「正在启动引擎」而不是干等
 
 ### 5.3 manifest.yaml
 
@@ -918,6 +950,11 @@ uv run python scripts\smoke-test.py <变体>    # 端到端
 ## 9. 已知限制
 
 - `progress` 只有 comfy 引擎是实时的，CLI 引擎（超分 / TTS / FramePack）还是 0/1
+- **`PLATFORM_COMFY_AUTOSTART` 默认关**：不开时引擎要手工起，前端虽然不再禁用提交按钮，
+  任务会在执行前报「引擎未启动：运行 scripts\start-engine.ps1」。这是「调用方不感知引擎」
+  的代价——把判断从「按钮能不能点」挪到「任务失败原因写得清不清楚」
+- **闲置回收的粒度是 60 秒**（看门循环节拍），阈值 1800 秒时实际关停在 1800~1860 秒之间；
+  平台重启会把闲置计时归零
 - **FLUX 3 Klein 的权重是 gated 仓库**：新机器 `download-models.py` 必须带 `HF_TOKEN`（`.env` 里），
   并且该 HF 账号要先在模型页点过「Agree and access repository」。没有 token 时镜像直接 403，
   `hf-mirror` 本身不会替你接受许可。镜像**透传** token（实测 302 正常），所以不用直连 HF

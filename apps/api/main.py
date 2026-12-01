@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import shutil
 import time
 import uuid
@@ -30,6 +31,7 @@ from platform_core.assets import (
     image_size,
 )
 from platform_core.contracts import TERMINAL_STATES, Job, JobRequest, JobState
+from platform_core.engine_supervisor import supervisor
 from platform_core.openai_compat import install as install_openai_compat
 from platform_core.registry import registry
 from platform_core.refs import ref_path
@@ -49,10 +51,29 @@ async def lifespan(app: FastAPI):
     # 上次进程被杀时留下的 running 任务放回队列
     store.requeue_running()
     worker.start()
+    idle_task = asyncio.create_task(_engine_idle_loop(), name="engine-idle")
     try:
         yield
     finally:
+        idle_task.cancel()
         await worker.stop()
+
+
+async def _engine_idle_loop() -> None:
+    """看门循环：队列空着且闲置够久时还显存、再久关进程。
+
+    60 秒一轮：阈值是分钟级的，查得再勤也没意义，反而多打几次引擎接口。
+    异常必须吞掉——看门人自己挂了，等于引擎再也不回收。
+    """
+    while True:
+        await asyncio.sleep(60)
+        try:
+            busy = store.count(JobState.QUEUED) + store.count(JobState.RUNNING) > 0
+            await supervisor.idle_tick(busy)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - 后台循环不能因为一次探测失败就退出
+            logging.getLogger("platform.engine_idle").warning("看门循环异常: %s", e)
 
 
 app = FastAPI(title="mbai-platform", version="0.1.0", lifespan=lifespan)
@@ -93,6 +114,8 @@ async def health() -> dict:
     return {
         "engine": engine,
         "engines": engines,
+        # 引擎是否会被平台按需拉起：前端据此把「引擎离线」显示成「待机」还是真故障
+        "comfy_autostart": settings.comfy_autostart,
         "registry_errors": registry.errors,
         "missing_models": missing,
         "variants": len(registry.variants),

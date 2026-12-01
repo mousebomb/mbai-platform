@@ -12,8 +12,10 @@ import time
 from .adapters import get_adapter
 from .adapters.base import Adapter, AdapterError, EngineState
 from .contracts import Job, JobState
+from .engine_supervisor import supervisor
 from .refs import ref_path
 from .registry import registry
+from .settings import settings
 from .store import JobStore
 from .workflow import resolve_params
 
@@ -75,6 +77,14 @@ class Worker:
                         params[name] = str(p)
             adapter = get_adapter(spec.engine)
 
+            # 引擎按需启动：comfy 引擎可能已被闲置回收，提交前确保它在跑。
+            # phase 只用来告诉前端「为什么还没开始出图」，不参与状态机。
+            if spec.engine == "comfy" and settings.comfy_autostart and not await supervisor.is_alive():
+                job.phase = "starting-engine"
+                self.store.save(job)
+            await supervisor.ensure_for(spec.engine)
+            job.phase = None
+
             job.engine_ref = await adapter.submit(spec, params, job.id)
             self.store.save(job)
 
@@ -94,6 +104,10 @@ class Worker:
             job.state = JobState.CANCELLED if cancelled else JobState.FAILED
             job.error = f"{type(e).__name__}: {e}"
         finally:
+            # 引擎启动阶段结束（成功或失败）都要清掉，避免失败任务永远显示「正在启动引擎」
+            job.phase = None
+            # 闲置计时从「任务真正结束」算起，不是从提交算起：长任务不该一结束就被判定闲置
+            supervisor.touch()
             job.finished_at = time.time()
             job.progress = 1.0 if job.state == JobState.SUCCEEDED else job.progress
             self.store.save(job)

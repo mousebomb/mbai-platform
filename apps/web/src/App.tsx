@@ -414,9 +414,7 @@ export default function App() {
 
   const gpu = health?.engine.devices?.[0];
   const engineOk = health?.engine.ok ?? false;
-  // CLI 变体（TTS / 超分 / FramePack）起的是本地进程，不依赖 ComfyUI，
-  // 所以只有 comfy 变体需要等引擎在线
-  const needsComfy = variant ? variant.engine === "comfy" : true;
+  const autostart = health?.comfy_autostart ?? false;
 
   return (
     <div className="app">
@@ -430,9 +428,15 @@ export default function App() {
         </div>
         <div className="topbar-actions">
           <div className="status">
-            <span className={`dot ${engineOk && !offline ? "ok" : "bad"}`} />
+            <span className={`dot ${offline ? "bad" : engineOk ? "ok" : autostart ? "idle" : "bad"}`} />
             <span>
-              {offline ? "接口断开" : engineOk ? `引擎在线 · ${gpu?.name.replace("cuda:0 ", "") ?? ""}` : "引擎离线"}
+              {offline
+                ? "接口断开"
+                : engineOk
+                  ? `引擎在线 · ${gpu?.name.replace("cuda:0 ", "") ?? ""}`
+                  : autostart
+                    ? "引擎待机 · 任务到达时自动启动"
+                    : "引擎未启动"}
             </span>
             {gpu && <span className="vram">{(gpu.vram_total / 1e9).toFixed(1)} GB</span>}
             <span className="variants">{health?.variants ?? 0} 个变体</span>
@@ -495,9 +499,11 @@ export default function App() {
           <button
             className="primary"
             onClick={submit}
-            disabled={!variant || (needsComfy && !engineOk) || offline}
+            // 引擎在不在线不是用户该操心的事：入队后由后端按需拉起。
+            // 只有「没选变体」「接口断了」才禁止提交——这两个是用户侧问题。
+            disabled={!variant || offline}
           >
-            {!variant ? "选择变体" : needsComfy && !engineOk ? "引擎离线" : "提交到队列"}
+            {!variant ? "选择变体" : "提交到队列"}
           </button>
           <p className="hint small">任务进队列后页面可关，回来看结果即可。</p>
         </section>
@@ -986,7 +992,12 @@ function JobRow({ job, onCancel, onDelete }: { job: Job; onCancel: () => void; o
         )}
       </div>
 
-      {job.state === "running" && <ProgressBar progress={job.progress} />}
+      {job.state === "running" &&
+        (job.phase === "starting-engine" ? (
+          <div className="job-phase">正在启动引擎，首次约 30 秒，无需操作</div>
+        ) : (
+          <ProgressBar progress={job.progress} />
+        ))}
 
       {open && (
         <div className="job-detail">

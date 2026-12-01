@@ -108,6 +108,30 @@ class Settings(BaseSettings):
     # OpenAI 默认要 mp3，而 TTS 产物是 wav。留空从 PATH 找 ffmpeg；找不到时非 wav 返回 501
     ffmpeg: str | None = None
 
+    # ---- 引擎生命周期（engine_supervisor）----
+    # 默认关闭：行为与改动前一致，引擎由 scripts\start-engine.ps1 常驻。
+    # 打开后：comfy 任务入队时自动拉起引擎，闲置先还显存、再久关进程。
+    comfy_autostart: bool = False
+    # 平台拉起的引擎目录；解释器默认用 <comfy_home>/.venv/Scripts/python.exe
+    comfy_home: Path = ROOT / "engines" / "comfy"
+    # 显式指定引擎解释器（默认从 comfy_home 推，换机器一般不用管）
+    comfy_python: Path | None = None
+    # 闲置多久卸载模型还显存（秒，0 = 不还）。进程保留，下次约 10~15 秒重载
+    comfy_idle_unload_sec: int = 300
+    # 闲置多久关掉引擎进程（秒，0 = 不关）。下次冷启动约 30 秒
+    comfy_idle_stop_sec: int = 1800
+    # 冷启动等待上限（秒）；超时让任务明确失败，不无限挂着
+    comfy_start_timeout_sec: int = 180
+
+    @property
+    def comfy_python_path(self) -> Path:
+        """引擎解释器：显式配置优先，否则用引擎目录下的 venv。"""
+        if self.comfy_python:
+            return self.comfy_python
+        # 仓库只跑 Windows；保留 posix 分支只是为了在别的机器上不炸出奇怪路径
+        venv = ".venv" / Path("Scripts" if sys.platform == "win32" else "bin")
+        return self.comfy_home / venv / ("python.exe" if sys.platform == "win32" else "python")
+
     @property
     def artifacts_dir(self) -> Path:
         return self.data_dir / "artifacts"

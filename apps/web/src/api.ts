@@ -23,6 +23,8 @@ export interface Job {
   params: Record<string, unknown>;
   state: JobState;
   progress: number;
+  /** 执行阶段提示（如 starting-engine）：running 期间可能为 null */
+  phase: string | null;
   engine_ref: string | null;
   error: string | null;
   artifacts: Artifact[];
@@ -78,6 +80,8 @@ export interface VariantInfo {
 
 export interface Health {
   engine: { url: string; ok: boolean; error?: string; devices?: { name: string; vram_total: number }[] };
+  /** 引擎是否由平台按需拉起（PLATFORM_COMFY_AUTOSTART） */
+  comfy_autostart: boolean;
   registry_errors: string[];
   missing_models: string[];
   variants: number;

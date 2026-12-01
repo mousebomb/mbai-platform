@@ -237,8 +237,18 @@ def main() -> None:
     if args.cmd == "gc":
         sys.exit(_gc(args))
     if args.cmd == "serve":
+        import logging
+
         import uvicorn
 
+        # 平台自己的日志（引擎看门、适配器）默认没有 handler，INFO 会被丢掉。
+        # 不配这一行，引擎回收这类后台行为失败时完全不可见
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        )
+        # httpx 每条请求都打一行 INFO，轮询任务进度时会刷屏
+        logging.getLogger("httpx").setLevel(logging.WARNING)
         uvicorn.run("apps.api.main:app", host=args.host, port=args.port, reload=False)
     if args.cmd == "mcp":
         # 延迟导入：不用 MCP 的人不必付 mcp 包的启动开销

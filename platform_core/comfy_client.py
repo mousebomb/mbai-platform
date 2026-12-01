@@ -47,6 +47,15 @@ class ComfyClient:
         r = await self._http.post("/free", json={"unload_models": True, "free_memory": True})
         return r.status_code == 200
 
+    async def queue(self) -> dict[str, Any]:
+        """引擎自己的队列快照：queue_running / queue_pending。
+
+        用途是关引擎前确认它没在跑别人的任务——用户可能直接在 8188 原生界面出图。
+        """
+        r = await self._http.get("/queue")
+        r.raise_for_status()
+        return r.json()
+
     async def object_info(self, node: str | None = None) -> dict[str, Any]:
         path = f"/object_info/{node}" if node else "/object_info"
         r = await self._http.get(path)

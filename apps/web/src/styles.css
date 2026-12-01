@@ -125,6 +125,21 @@ textarea {
   background: var(--bad);
 }
 
+/* 引擎待机：不是故障，是「按需启动」的正常状态，用中性的灰而不是红 */
+.dot.idle {
+  background: var(--muted);
+}
+
+/* 引擎正在冷启动：任务已入队但还没开始出图，避免用户以为卡死 */
+.job-phase {
+  margin: 6px 0 2px;
+  padding: 6px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .vram,
 .variants {
   border: 1px solid var(--line);

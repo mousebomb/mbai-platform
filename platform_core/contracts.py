@@ -54,6 +54,9 @@ class Job(BaseModel):
 
     state: JobState = JobState.QUEUED
     progress: float = 0.0
+    # 执行阶段提示（如 starting-engine）：只在 running 期间有值，给前端显示「正在启动引擎」。
+    # 引擎对调用方不可见，但「为什么还没开始出图」需要有个说法，否则像卡死。
+    phase: str | None = None
     # ComfyUI 侧的 prompt_id，用于取消和排障
     engine_ref: str | None = None
     error: str | None = None
