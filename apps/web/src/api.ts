@@ -73,7 +73,7 @@ export interface VariantInfo {
   model_id: string;
   title: string;
   description: string;
-  /** 引擎适配器 kind：comfy 需要 ComfyUI 在线，cli 起本地进程即可 */
+  /** 引擎适配器 kind：只用于展示，前端不据此禁用提交（引擎由平台按需拉起） */
   engine: string;
   inputs: Record<string, InputSpec>;
 }

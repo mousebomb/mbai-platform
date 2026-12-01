@@ -113,17 +113,18 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap-cosyvoice.ps1
 > 改成 `cosyvoice2.yaml` 并换了 cache 版权重，需要更新的代码才认，而这里钉的 commit 是 2025-01 的。
 > 踩坑全过程见日志仓库的 `2026-10-26_PC_cosyvoice-bootstrap.md`。
 
-跑起来需要**两个进程**：
+跑起来只需要**一个进程**——引擎由平台按需拉起（`PLATFORM_COMFY_AUTOSTART`，见 §4.9）：
 
 ```powershell
-# 窗口 A：引擎（127.0.0.1:8188）
-powershell -ExecutionPolicy Bypass -File scripts\start-engine.ps1
-
-# 窗口 B：平台（网页 + API 同一个端口）
+# 平台（网页 + API 同一个端口）；第一个 comfy 任务到达时自动起引擎并等就绪
 uv run mbai serve --host 0.0.0.0 --port 8010
 ```
 
 局域网地址：`http://<本机IP>:8010`。
+
+登录自启已经配好（任务计划程序 `mbai-platform` → `scripts\start-platform.vbs`）。
+只有想手工掌控时才需要两个进程——那时把 `PLATFORM_COMFY_AUTOSTART=false` 关掉，
+再自己跑 `scripts\start-engine.ps1`，否则两边会抢 8188。
 
 ### 换机器时要改的东西
 
@@ -347,9 +348,10 @@ FramePack 是个 Gradio 应用，但它把推理都放在 `diffusers_helper/` �
 1. **不要传 HF repo id，要传本地缓存目录。** 分片模型走 repo id 时 diffusers 会调
    `model_info()` 确认分片清单，离线直接 `OfflineModeIsEnabled`。脚本里 `_snapshot()`
    把 `models--org--name/snapshots/<rev>` 解析出来再喂给 `from_pretrained`。
-2. **它和 ComfyUI 抢显存。** 12 GB 卡上 ComfyUI 空闲也占 8 GB+，FramePack 要 10 GB+，
-   所以 manifest 里写 `cli.free_comfy_vram: true`，适配器在启动进程前先
-   `POST /free {"unload_models": true, "free_memory": true}`（`platform_core/resources.py`）。
+2. **它和 ComfyUI 抢显存。** 跑完一单后 ComfyUI 不会自己还资源（实测常驻 9.7 GB 显存 +
+   24.8 GB 内存），FramePack 要 10 GB+，所以 manifest 里写 `cli.free_comfy_vram: true`，
+   适配器在启动进程前先 `POST /free {"unload_models": true, "free_memory": true}`
+   （`platform_core/resources.py`）。开着 `PLATFORM_COMFY_AUTOSTART` 时，闲置 5 分钟也会自动还一次。
 3. **速度是分钟级。** 实测 2 秒片（2 节 × 25 步）约 14 分钟，1 秒片（1 节 × 10 步）约 6 分钟
    （其中模型加载 ~2 分钟）。`timeout_sec` 给了 3600。
 
@@ -846,8 +848,10 @@ optional_nodes:
 ### 5.6 前端
 
 - 不写死表单：读 `/v1/capabilities` 的 `inputs` 生成控件
-- `/v1/capabilities` 返回 `engine` 字段：**只有 `comfy` 变体等 ComfyUI 在线**，
-  `cli` 变体（TTS / 超分 / FramePack）起本地进程，ComfyUI 没开也能提交
+- `/v1/capabilities` 返回 `engine` 字段，**只用于展示和排障，不参与提交门禁**：
+  comfy 变体在引擎离线时照样能提交，由后端按需拉起。前端只在「没选变体」「接口断开」时禁用按钮
+- 顶栏文案按 `/v1/health` 的 `comfy_autostart` 区分：在线时显示「引擎在线 · 显卡名」，离线时显示
+  「引擎待机 · 任务到达时自动启动」（autostart 关着才是「引擎未启动」）
 - 2 秒轮询 `/v1/jobs`，排队中可取消
 - prompt 输入框以 `{` 开头就按 Layout JSON 解析，否则当普通文本
 - 产物 URL：后端只存磁盘绝对路径，前端取 basename 拼 `/v1/jobs/{id}/file/{name}`
@@ -947,6 +951,10 @@ uv run python scripts\smoke-test.py <变体>    # 端到端
 | 注册表错误 / 缺模型 | `models/*.yaml` 的 `files` 路径与磁盘实际路径不一致 |
 | 产物中文乱码 | 文件被 PowerShell 写过；重新用工具写，读取用 `utf-8-sig` |
 | 任务卡在 `running` | 引擎进程死了。重启平台服务会 `requeue_running()` |
+| 任务报「引擎未启动」 | `PLATFORM_COMFY_AUTOSTART=false` 时的正常提示：手工跑 `scripts\start-engine.ps1`，或把它设成 `true` 交给平台托管 |
+| 任务长时间卡在「正在启动引擎」 | 看 `data\logs\comfy.log`（引擎启动 stderr）和 `data\logs\platform.out`。常见原因：`engines/comfy/.venv` 不存在、8188 被别的进程占着、权重路径错 |
+| 引擎闲置没关 | 确认 `PLATFORM_COMFY_AUTOSTART=true`、队列里没有 queued/running、`data/comfy.pid` 存在（手工起的引擎平台不认领，只 `/free`） |
+| 自启后打不开 8010 | 任务状态 `Ready` 不代表服务在跑（VBS 拉起后就退出）。看 `Get-NetTCPConnection -LocalPort 8010` 和 `data\logs\platform.out` |
 | `git push` 卡住 | git 全局代理指向没运行的 `127.0.0.1:7890`，用 `git -c http.proxy= -c https.proxy= ...` |
 | `hf download` 少文件 | 已修：`download-models.py` 一次下一个文件；别手写多 `--include` |
 | `hf download` 退出码 0 但文件只有几百字节 | 那是 LFS **指针文件**：该仓库走 HF Xet 存储，hf-mirror 不代理 Xet。设 `HF_HUB_DISABLE_XET=1` 退回普通 LFS（脚本已内置） |

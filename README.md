@@ -59,7 +59,8 @@ prompt / 尺寸 / 步数 / 采样器）；右边是统一队列，图片、音�
 **语音合成** —— 音色直接下拉（候选来自本机音色目录，选中即试听参考音频）；
 切换音色会立即停止上一条试听，快速切换也不会重叠。
 CosyVoice 变体支持 `instruct` 情绪指令；`qwen3-tts-base` 直接复用现有音色做零样本合成，
-只传 `voice` + `text`，不支持情绪指令。音频任务走本地 CLI 引擎，**ComfyUI 没开也能提交**。
+只传 `voice` + `text`，不支持情绪指令。音频任务走本地 CLI 引擎，**ComfyUI 没开也能提交**；
+图片/视频任务同理——引擎没起来时由平台在任务到达时自动拉起，不用先开第二个窗口。
 
 ![语音合成](docs/images/ui-tts.png)
 
@@ -150,7 +151,10 @@ PLATFORM_EXTRA_MODEL_DIRS=["F:/AI/ComfyUI/models"]
 | `PLATFORM_EXTRA_MODEL_DIRS` | `[]` | 额外只读挂载（JSON 数组） |
 | `PLATFORM_DATA_DIR` | `<仓库>/data` | 产物 / SQLite / 日志，跟着仓库走 |
 | `PLATFORM_TOOLS_DIR` | `<仓库>/tools` | `download-tools.ps1` 的落地点 |
-| `PLATFORM_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI 地址 |
+| `PLATFORM_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI 地址；引擎由平台拉起时也用它定位 |
+| `PLATFORM_COMFY_AUTOSTART` | `false` | 设 `true`：任务到达自动拉起引擎，闲置 5 分钟还显存、30 分钟关进程 |
+| `PLATFORM_COMFY_IDLE_UNLOAD_SEC` | `300` | 闲置多久 `/free`（0 = 不还） |
+| `PLATFORM_COMFY_IDLE_STOP_SEC` | `1800` | 闲置多久关进程（0 = 不关） |
 | `PLATFORM_API_URL` | `http://127.0.0.1:8010` | 平台地址（MCP 客户端连它） |
 | `PLATFORM_WORKER_CONCURRENCY` | `1` | 单卡串行；多卡再改 |
 

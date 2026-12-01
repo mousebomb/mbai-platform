@@ -80,7 +80,7 @@ class VariantInfo(BaseModel):
     model_id: str
     title: str = ""
     description: str = ""
-    # 引擎适配器 kind：前端据此判断「提交按钮要不要等 ComfyUI 在线」
+    # 引擎适配器 kind：只用于展示/排障，前端不据此做提交门禁（引擎由平台按需拉起）
     engine: str = "comfy"
     inputs: dict[str, Any] = Field(default_factory=dict)
     # 选用边界（when_to_use / avoid_when / cost），来自 manifest 的 guidance 块。
