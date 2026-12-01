@@ -21,6 +21,9 @@ out = logdir & "\platform.out"
 sh.Run "cmd /c if not exist " & q & logdir & q & " mkdir " & q & logdir & q, 0, True
 
 sh.CurrentDirectory = root
+' 让 Python 的 stdout/stderr 统一 UTF-8：默认会跟随系统 ANSI(cp936)，
+' 日志里中文变成 GBK，跨工具（编辑器 / Agent / Get-Content）读起来容易乱码
+sh.Environment("PROCESS")("PYTHONIOENCODING") = "utf-8"
 ' 每次启动覆盖日志，避免无限增长；需要保留历史就在变化前自己拷走
 cmd = "cmd /c " & q & q & py & q & " -m platform_core.cli serve --host 0.0.0.0 --port 8010 > " & q & out & q & " 2>&1" & q
 sh.Run cmd, 0, False
