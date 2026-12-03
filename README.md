@@ -11,17 +11,19 @@
 ![ComfyUI](https://img.shields.io/badge/ComfyUI-model%20runtime-2b2b2b?style=flat-square)
 ![MCP](https://img.shields.io/badge/MCP-stdio-6E56CF?style=flat-square)
 
-**一站式本地 AI 能力平台**：生图 / 改图 / 蒙版重绘 / 抠图 / 超分 / 立绘拆层 / 图生视频 /
-语音合成 / 音色克隆 / 音色设计 / 语音转写，一套 REST 接口 + 一个网页 + 一个 MCP 服务交给本地智能体调用。
+**一站式本地 AI 能力平台**：生图 / 改图 / 参考图生图 / 结构控制 / 蒙版重绘 / 抠图 / 图片超分 /
+立绘拆层 / 文生视频 / 图生视频 / 视频超分 / 语音合成 / 音色克隆 / 音色设计 / 语音转写，
+一套 REST 接口 + 一个网页 + 一个 MCP 服务交给本地智能体调用。
 单卡 RTX 3060 12GB / Windows 上实测跑通。
 
 | 分组 | 已接能力 | 变体数 |
 |---|---|---|
-| 图片 | 文生图（5 个模型）、指令改图、参考图生图、蒙版重绘、抠图（通用 / 动漫）、超分（2 个）、立绘拆层（分层 PSD）、结构控制（Qwen / Z-Image / MOSS / SD3.5） | 19 |
+| 图片 | 文生图（6 个模型）、指令改图、参考图生图、蒙版重绘、抠图（通用 / 动漫）、超分（2 个）、立绘拆层（分层 PSD）、结构控制（SD1.5 / Qwen / Z-Image / MOSS / SD3.5） | 19 |
 | 音频 | 语音合成（5 个）、音色克隆、音色设计（插值 / 文字造卡）、语音转写（CPU / GPU） | 10 |
-| 视频 | 首帧驱动图生视频（FramePack 分节生成） | 5 |
+| 视频 | 文生视频（MiniMax H3）、图生视频（FramePack 分节 / H3 首帧 / H3 首尾帧）、视频超分（逐帧 2x） | 5 |
 
-**15 项能力 / 34 个变体**已接；矩阵里另有 6 项明确标「未接」（换脸、人脸修复、视频延展……），
+**15 项能力 / 34 个变体**已接；矩阵里另有 6 项 L0（换脸、人脸修复、视频延展……；其中「首尾帧」
+功能上已由 `video.img2video/minimax-h3-flf` 覆盖，只是没单独注册 capability id），
 不糊弄。产物有五种形态：图片、视频、音频、文本、二进制文件（PSD / ZIP）。
 每个变体的模型、引擎与选用边界见 [能力清单](#能力清单当前)。
 
@@ -42,7 +44,7 @@ prompt / 尺寸 / 步数 / 采样器）；右边是统一队列，图片、音�
 ![作品墙](docs/images/ui-gallery.jpg)
 
 **能力矩阵** —— 21 项能力按成熟度 L0~L3 排：已接的展开到「变体 · 引擎」，
-没接的直说「未接」，实测过但还没接的也标出来。当前 L1×13、L2×1、L0×7。
+没接的直说「未接」，实测过但还没接的也标出来。当前 L1×14、L2×1、L0×6。
 
 ![能力矩阵](docs/images/ui-matrix.png)
 
@@ -74,8 +76,10 @@ CosyVoice 变体支持 `instruct` 情绪指令；`qwen3-tts-base` 直接复用�
 
 ![语音转写](docs/images/ui-asr.png)
 
-**图生视频** —— FramePack 首帧驱动，给一张图 + 一句动作描述就出 30fps 视频；
-2 秒片约 5~8 分钟，开跑前会先释放 ComfyUI 占的显存。
+**视频生成** —— 两条路。FramePack 首帧驱动：给一张图 + 一句动作描述出 30fps 视频，
+2 秒片（2 节 × 25 步）约 14 分钟；MiniMax H3 走 ComfyUI：832×480 / 3 秒热态约 52 秒，
+一次前向同时出 24fps 视频和 32kHz 立体声，还能做「首帧锚定」和「首尾帧都指定」。
+FramePack 开跑前会先释放 ComfyUI 占的显存，H3 本来就是 ComfyUI 的一部分。
 
 ![图生视频](docs/images/ui-video.png)
 
@@ -109,7 +113,8 @@ uv sync
 # 2. 引擎：clone 固定 commit + 生成模型挂载 + 建 venv + 装 cu130 torch 与依赖
 powershell -ExecutionPolicy Bypass -File scripts\bootstrap-comfy.ps1
 
-# 3. 权重：按 models/*.yaml 的 source 字段还原（约 18.5 GB，走 hf-mirror，缺什么下什么）
+# 3. 权重：按 models/*.yaml 的 source 字段还原（全量约 126 GB，走 hf-mirror，缺什么下什么；
+#    只跑某个能力时用 --only diffusion_models 这类子串过滤，别一次拉满）
 uv run python scripts\download-models.py
 
 # 4. 本地 CLI 工具（超分用，约 30 MB）
@@ -152,7 +157,7 @@ PLATFORM_EXTRA_MODEL_DIRS=["F:/AI/ComfyUI/models"]
 | `PLATFORM_DATA_DIR` | `<仓库>/data` | 产物 / SQLite / 日志，跟着仓库走 |
 | `PLATFORM_TOOLS_DIR` | `<仓库>/tools` | `download-tools.ps1` 的落地点 |
 | `PLATFORM_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI 地址；引擎由平台拉起时也用它定位 |
-| `PLATFORM_COMFY_AUTOSTART` | `false` | 设 `true`：任务到达自动拉起引擎，闲置 5 分钟还显存、30 分钟关进程 |
+| `PLATFORM_COMFY_AUTOSTART` | `false` | 设 `true`：任务到达自动拉起引擎，闲置 5 分钟还显存、30 分钟关进程（`.env.example` 里默认给的是 `true`） |
 | `PLATFORM_COMFY_IDLE_UNLOAD_SEC` | `300` | 闲置多久 `/free`（0 = 不还） |
 | `PLATFORM_COMFY_IDLE_STOP_SEC` | `1800` | 闲置多久关进程（0 = 不关） |
 | `PLATFORM_API_URL` | `http://127.0.0.1:8010` | 平台地址（MCP 客户端连它） |
@@ -175,7 +180,7 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap-cosyvoice.ps1
 
 它做的事：clone CosyVoice 固定 commit `86e26f54` + Matcha-TTS 子模块 → 建 conda 环境
 （python 3.10，pynini 来自 conda-forge）→ 装 torch 2.3.1+cu121 与锁定依赖 → 按 sha 下模型
-（3.7 GB，约 40 分钟）→ 把 `PLATFORM_COSYVOICE_*` 写进 `.env`。幂等，断了重跑会从断点续。
+（4.8 GB，约 40 分钟）→ 把 `PLATFORM_COSYVOICE_*` 写进 `.env`。幂等，断了重跑会从断点续。
 
 模型**必须钉 revision**（`9d5c22a8`，2024-12-13）：2025-04-07 之后模型仓库把 `cosyvoice.yaml`
 改成了 `cosyvoice2.yaml`、权重也换成 cache 版，需要更新的代码才认，而平台钉的 commit 只认旧版。
@@ -236,7 +241,9 @@ Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match 'uv\\python'
 
 ## 资产（都不入库，全部可重建）
 
-仓库里**没有任何权重、没有引擎源码、没有产物图**。每一样都有对应脚本，换机器只需按顺序跑：
+仓库里**没有任何权重、没有引擎源码、没有产物图**。能用脚本重建的都写了下表一条命令；
+少数上游环境（FramePack / CosyVoice3 / Qwen3-TTS）没有引导脚本，只能照 `models/*.yaml` 的 `notes` 手工准备，
+表里注明了这一点。
 
 | 资产 | 体积 | 脚本 / 命令 | 落地位置 |
 |---|---|---|---|
@@ -244,15 +251,23 @@ Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match 'uv\\python'
 | `extra_model_paths.yaml`（模型挂载） | 几 KB | 同上（按 `-ModelsDir` / `-ExtraModelDirs` 生成） | `engines\comfy\extra_model_paths.yaml` |
 | torch 2.14.1+cu130 三件套 | ~3 GB | `scripts\install-comfy-env.ps1`（bootstrap 会调） | `engines\comfy\.venv\` |
 | ComfyUI Python 依赖 | ~1 GB | 同上 | 同上 |
-| MOSS-Image 权重 4 个文件 | ~18.5 GB | `uv run python scripts\download-models.py` | `<PLATFORM_MODELS_DIR>\` |
+| ComfyUI-KJNodes（固定 `aa2b5ea`，H3 的显存补丁节点） | ~10 MB | `scripts\bootstrap-comfy.ps1`（第 5 步） | `engines\comfy\custom_nodes\` |
+| 全部可还原权重（25 个文件，去重后；H3 37.6 GB / Qwen-Image-Edit 25.7 GB / SD3.5 21.9 GB 占大头） | **~126 GB** | `uv run python scripts\download-models.py`（`--only <子串>` 只下需要的部分） | `<PLATFORM_MODELS_DIR>\` |
 | BiRefNet 抠图权重 | ~424 MB | 同上（`--only background_removal`） | `<PLATFORM_MODELS_DIR>\background_removal\` |
+| ISNet Anime ONNX（`rembg-anime`） | ~170 MB | 首次任务由 rembg 按名字下到 `PLATFORM_MATTING_MODEL_DIR` | 同左 |
 | Real-ESRGAN ncnn-vulkan 工具包 | ~30 MB | `powershell -File scripts\download-tools.ps1` | `tools\realesrgan\` |
+| SenseVoiceSmall（ASR） | ~936 MB | 手动（命令见「语音转写 → 新机器怎么还原」） | `PLATFORM_ASR_MODEL` |
 | 前端依赖与产物 | ~50 MB | `npm --prefix apps/web install && npm run build` | `apps\web\` |
 | CosyVoice 仓库（固定 `86e26f54`）+ Matcha-TTS 子模块 | ~120 MB | `scripts\bootstrap-cosyvoice.ps1`（可选） | `engines\cosyvoice\` |
-| CosyVoice2-0.5B 模型目录（钉 revision `9d5c22a8`） | ~4.4 GB | 同上 | `engines\cosyvoice\pretrained_models\` |
-| CosyVoice conda 环境（py3.10 + pynini + torch cu121） | ~7 GB | 同上 | 系统 conda `envs\cosyvoice\` |
+| CosyVoice2-0.5B 模型目录（钉 revision `9d5c22a8`） | ~4.8 GB | 同上 | `engines\cosyvoice\pretrained_models\` |
+| CosyVoice conda 环境（py3.10 + pynini + torch cu121） | ~6.2 GB | 同上 | 系统 conda `envs\cosyvoice\` |
 | See-through 仓库（固定 `df019de`）+ uv venv（torch 2.8 cu128） | ~4 GB | `scripts\bootstrap-seethrough.ps1` | `D:\AI\see-through` / `D:\AI\envs\see-through` |
-| See-through 权重（HF 缓存） | ~9.5 GB | 首次任务自动下载 | `PLATFORM_SEETHROUGH_HF_HOME` |
+| See-through 权重（HF 缓存） | ~12.5 GB 磁盘占用 | 首次任务自动下载 | `PLATFORM_SEETHROUGH_HF_HOME` |
+| FramePack 便携包 + 模型缓存 | ~40 GB | **无脚本**，按 `models/framepack-i2v-hy.yaml` | `.env` 的 `PLATFORM_FRAMEPACK_*` |
+| CosyVoice3 模型目录（Fun-CosyVoice3-0.5B-2512） | ~9.1 GB | **无脚本**，按 `models/cosyvoice3-0.5b.yaml` 的 `notes` 手工还原 | `PLATFORM_COSYVOICE3_MODEL` |
+| CosyVoice3 conda 环境（py3.10，从 cosyvoice 克隆后补装） | ~6.3 GB | 同上 | `envs\cosyvoice3\` |
+| Qwen3-TTS 模型（VoiceDesign + Base） | ~9.1 GB | **无脚本**，按 `models/qwen3-tts-*.yaml` 的 `notes` | `PLATFORM_QWEN3_TTS_MODELS` |
+| Qwen3-TTS conda 环境（py3.10） | ~5.4 GB | 同上 | `envs\qwen3tts\` |
 
 下载脚本读的是 **`models/*.yaml` 的 `source` 字段**，不是写死的文件列表：加新模型只要在 YAML 里写清
 `repo + remote 路径`，脚本不用改。同一份权重被多个变体共用（比如 MOSS 的文本编码器）只下一次。
@@ -266,7 +281,7 @@ Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match 'uv\\python'
 - HuggingFace 走 `HF_ENDPOINT=https://hf-mirror.com`（脚本已设）；一次传多个 `--include` 会漏文件，所以脚本是**逐个下**
 - PyPI 用官方源：清华镜像缺 `comfyui-workflow-templates-media-assets-02`
 - torch 走 `download.pytorch.org/whl/cu130`，**不能用 cu128**
-- `download-moss.ps1` 末尾会校验大小，抓「下到一半断掉」
+- `download-models.py` 用 YAML 里的 `min_gb` 判断「已下全 还是 下到一半」：小于阈值就算大小异常、重新下
 
 ## 网页界面
 
@@ -277,8 +292,9 @@ Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match 'uv\\python'
 - **改前端时**：`npm --prefix apps/web run dev`（5173，热更新，`/v1` 自动代理到 8010）
 
 页面能力：变体下拉 + 按 `manifest.yaml` 的 `inputs` 自动生成表单 + 任务列表（2s 轮询、可取消）
-+ 作品墙（每页 12/24/48/100 条可选，首页/末页/页码/跳页齐全，卡片上直接复制当次提示词）。`type: image` 的参数是「选文件即上传」，表单里存 `asset_id`，worker 执行前解析成绝对路径
-（超分这类能力就靠它）。`type: mask` 不出文件选择框，而是在原图上给一块涂抹画布（见「蒙版重绘」）。生成结果不满意可以直接删：任务行末尾的「删除」和作品缩略图右上角的 `×`，
++ 作品墙（每页 12/24/48/100 条可选，首页/末页/页码/跳页齐全，卡片上直接复制当次提示词）。`type: image`、`audio`、`video` 的参数是「选文件即上传」，表单里存 `asset_id`，worker 执行前解析成绝对路径
+（超分这类能力就靠它，视频最大 256 MB）。`type: mask` 不出文件选择框，而是在原图上给一块涂抹画布（见「蒙版重绘」）。视频作品卡片上还有「送去超分」：直接把服务器上已有的产物填进超分表单，
+不下载也不重传。生成结果不满意可以直接删：任务行末尾的「删除」和作品缩略图右上角的 `×`，
 删的是任务记录 + 磁盘产物文件，不可恢复，会先弹确认框。`prompt` 输入框以 `{` 开头时按 Layout JSON 解析
 （排版控制，见 `docs/moss-image-integration.md`），否则按普通文本发送。
 
@@ -365,7 +381,7 @@ c.images.generate(model="z-image-turbo", prompt="a red lantern on snow", size="5
 
 ## 能力清单（当前）
 
-21 项能力里 **14 项已接、共 34 个变体**，其余 7 项在矩阵里标「未接」。每个变体的选用边界
+21 项能力里 **15 项已接、共 34 个变体**，其余 6 项是 L0（未接或已实测待接入）。每个变体的选用边界
 （`when_to_use` / `avoid_when` / `cost`）写在 manifest 的 `guidance` 块里，`GET /v1/capabilities`
 与 `GET /llms.txt` 读的是同一份数据。六个 txt2img 变体的横向实测（速度、质量、分工）
 见 [`docs/image-model-comparison.md`](docs/image-model-comparison.md)。
@@ -402,6 +418,10 @@ c.images.generate(model="z-image-turbo", prompt="a red lantern on snow", size="5
 | `audio.asr` | `sensevoice-cpu` | SenseVoiceSmall（CPU，不占显存，默认选它） | CLI（独立 uv venv） | 文本（jsonl） |
 | `audio.asr` | `sensevoice-batch` | SenseVoiceSmall（GPU，跑前卸载 ComfyUI 模型） | CLI（独立 uv venv） | 文本（jsonl） |
 | `video.img2video` | `framepack-i2v` | FramePack I2V HY（首帧驱动，分节生成） | CLI（独立便携环境） | 视频 |
+| `video.img2video` | `minimax-h3-i2v` | MiniMax H3 pruned int8 + 4 步 Turbo LoRA（首帧锚定） | ComfyUI | 视频 + 音频 |
+| `video.img2video` | `minimax-h3-flf` | 同上，首帧和尾帧都必填 | ComfyUI | 视频 + 音频 |
+| `video.txt2video` | `minimax-h3-fl2va` | MiniMax H3 pruned int8 + 4 步 Turbo LoRA（纯文本出片） | ComfyUI | 视频 + 音频 |
+| `video.upscale` | `realesrgan-2x` | realesr-animevideov3 逐帧 2x（原音轨直接 copy） | CLI（ncnn-vulkan + ffmpeg） | 视频 |
 
 四个现代结构控制变体的权重、调用方式与实测记录见 [`docs/controlnet-modern-models.md`](docs/controlnet-modern-models.md)。
 
@@ -714,7 +734,7 @@ CLI 一次性进程：**首次约 32 秒**（import onnxruntime + 加载 168 MB 
 
 | 脚本 | 用途 | 何时跑 |
 |---|---|---|
-| `scripts\bootstrap-comfy.ps1` | clone ComfyUI 固定 commit、生成模型挂载、建 venv、装依赖 | 换机器 / 首次 |
+| `scripts\bootstrap-comfy.ps1` | clone ComfyUI 固定 commit、生成模型挂载、建 venv、装依赖、装 KJNodes 固定 commit | 换机器 / 首次 / 用 H3 视频 |
 | `scripts\install-comfy-env.ps1` | 只装 cu130 torch + ComfyUI 依赖 | 依赖坏了重装 |
 | `scripts\download-models.py` | 按注册表还原权重（`--check` 体检 / `--dry-run` 预览 / `--models-dir` 换位置） | 换机器 / 权重损坏 |
 | `scripts\download-tools.ps1` | 下载并解压 Real-ESRGAN ncnn-vulkan 工具包（幂等） | 换机器 / 用超分 |
@@ -723,6 +743,7 @@ CLI 一次性进程：**首次约 32 秒**（import onnxruntime + 加载 168 MB 
 | `scripts\engines\see_through_split.py` | 拆层包装：跑上游推理 → 导层 → 打包 ZIP → 写质检报告 | CLI 适配器调用 |
 | `scripts\start-engine.ps1` | 手工启动引擎（8188），`PLATFORM_COMFY_AUTOSTART=false` 时才需要 | 想常驻引擎时 |
 | `scripts\start-platform.vbs` | 无窗口启动平台，任务计划程序在登录时调用 | 开机自启（自动） |
+| `scripts\check-autostart.ps1` | 验证任务计划程序自启是否真的起来了（端口 / 进程 / 日志） | 装完或迁移自启后 |
 | `scripts\engines\asr_transcribe.py` | SenseVoice 转写，输出 `output.jsonl`（CLI 适配器调用，也可手动跑） | 校验 TTS 产物 |
 | `scripts\smoke-test.py` | HTTP + 队列端到端冒烟 | 改完控制平面 |
 | `scripts\test-layout.py` | Layout JSON 版式落位验证 | 改 prompt 注入 |

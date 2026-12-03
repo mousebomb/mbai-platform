@@ -5,7 +5,7 @@ capabilities:
   - id: image.txt2img
     title: 文生图
     stage: M1
-    note: 已有 5 个变体（Z-Image / Qwen-Image AIO / MOSS ×2 / SD1.5 社区）
+    note: 已有 6 个变体（Z-Image / FLUX 3 Klein / Qwen-Image AIO / MOSS ×2 / SD1.5 社区）
   - id: image.img2img
     title: 参考图生图
     stage: M2
@@ -29,7 +29,7 @@ capabilities:
   - id: image.controlnet
     title: ControlNet
     stage: M4
-    note: 已接 SD1.5 Depth（3D 渲染器深度图直接驱动）
+    note: 已有 5 个变体（SD1.5 Depth / Qwen-Edit 原生条件 / Z-Image / MOSS / SD3.5）
   - id: image.faceswap
     title: 图片换脸
     stage: M3
@@ -45,11 +45,11 @@ capabilities:
   - id: video.txt2video
     title: 文生视频
     stage: M3
-    note: 未接
+    note: 已接 MiniMax H3（pruned int8 + 4 步 LoRA，一次出 24fps 视频 + 32kHz 立体声）
   - id: video.img2video
     title: 图生视频
     stage: M1
-    note: 已接入（FramePack 首帧驱动）
+    note: 已接 FramePack 首帧驱动（分节生成）+ MiniMax H3 首帧 / 首尾帧
   - id: video.motion_transfer
     title: 动作迁移
     stage: M3
@@ -61,7 +61,7 @@ capabilities:
   - id: video.upscale
     title: 视频超分
     stage: M3
-    note: 未接
+    note: 已接 Real-ESRGAN 逐帧 2x（原音轨直接 copy）
   - id: video.frame_extend
     title: 视频延展
     stage: M3
@@ -69,7 +69,7 @@ capabilities:
   - id: video.first_last_frame
     title: 首尾帧
     stage: M3
-    note: 未接
+    note: 功能上已由 video.img2video/minimax-h3-flf 覆盖，capability id 未单独注册
   - id: audio.tts
     title: 语音合成
     stage: M3

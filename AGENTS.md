@@ -82,7 +82,7 @@ uv sync
 # 1. 引擎：clone 固定 commit + 生成模型挂载 + 建 venv + 装 cu130 torch 与依赖
 powershell -ExecutionPolicy Bypass -File scripts\bootstrap-comfy.ps1
 
-# 2. 权重：按 models/*.yaml 的 source 字段还原（约 18.5 GB，走 hf-mirror）
+# 2. 权重：按 models/*.yaml 的 source 字段还原（全量约 126 GB，走 hf-mirror；--only 可只下需要的一部分）
 uv run python scripts\download-models.py
 
 # 3. 前端
@@ -538,7 +538,7 @@ data/artifacts/<job_id>/output.png    合成预览（kind=image）
 ```
 D:\AI\envs\see-through            uv venv + torch 2.8.0+cu128（不是 conda）
 D:\AI\see-through                 上游仓库（git clone）
-D:\AI\models\hf-seethrough        权重缓存 ~9.5 GB（HF_HOME）
+D:\AI\models\hf-seethrough        权重缓存（下载约 9.5 GB，HF 缓存目录实测占 12.5 GB）
 .env                              PLATFORM_SEETHROUGH_PYTHON / _HOME / _HF_HOME
 ```
 

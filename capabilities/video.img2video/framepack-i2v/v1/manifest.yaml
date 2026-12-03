@@ -4,7 +4,8 @@ version: v1
 title: "FramePack 图生视频（首帧驱动）"
 description: >-
   给一张图和一句动作描述，从这张图开始生成 30fps 视频。
-  12 GB 卡上 2 秒片（2 节 × 25 步）约 5~8 分钟；开跑前会让 ComfyUI 先释放显存。
+  12 GB 卡上 2 秒片（2 节 × 25 步）约 14 分钟，1 秒片约 6 分钟（含约 2 分钟模型加载）；
+  开跑前会让 ComfyUI 先释放显存。
   首帧会被自动缩放到 640 档并居中裁剪。
 model_id: framepack-i2v-hy
 engine: cli
