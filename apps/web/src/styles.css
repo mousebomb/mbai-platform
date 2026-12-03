@@ -611,20 +611,32 @@ button.ghost:hover {
   color: var(--bad);
 }
 
-/* 分页条：贴住面板底部，翻页不用先滚到末尾 */
+/* 分页条：贴住面板底部，翻页不用先滚到末尾；宽度不够时换行成两行 */
 .gallery-pager {
   position: sticky;
   bottom: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 10px 18px;
   font-size: 12px;
   color: var(--muted);
   background: var(--bg);
   border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
+}
+
+.pager-info {
+  white-space: nowrap;
+}
+
+.pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 .pager-btn {
@@ -644,6 +656,63 @@ button.ghost:hover {
 .pager-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* 数字页码：等宽，当前页高亮且不可再点 */
+.pager-num {
+  min-width: 30px;
+  padding: 4px 6px;
+  text-align: center;
+}
+
+.pager-num.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(91, 140, 255, 0.12);
+  font-weight: 600;
+}
+
+.pager-num.active:disabled {
+  opacity: 1;
+}
+
+.pager-gap {
+  padding: 0 2px;
+  color: var(--muted);
+}
+
+/* 跳页：输入框走全局 input 样式会被撑成 100%，这里压回小尺寸 */
+.pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.pager-jump input {
+  width: 54px;
+  padding: 3px 6px;
+  text-align: center;
+  border-radius: 6px;
+}
+
+.pager-jump input::-webkit-outer-spin-button,
+.pager-jump input::-webkit-inner-spin-button {
+  margin: 0;
+}
+
+.pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pager-size select {
+  width: auto;
+  padding: 3px 6px;
+  border-radius: 6px;
 }
 
 /* 「送去超分」：卡片底部的次要按钮，不抢删除按钮的位置 */

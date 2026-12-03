@@ -26,8 +26,10 @@ const TERMINAL: JobState[] = ["succeeded", "failed", "cancelled"];
 
 const LEVELS: Maturity[] = ["L0", "L1", "L2", "L3"];
 
-// 作品墙每页条数（按任务分页，一个任务的多个产物会一起出现在同一页）
-const GALLERY_PAGE_SIZE = 12;
+// 作品墙每页条数档位（按任务分页，一个任务的多个产物会一起出现在同一页）。
+// 默认 24：12 太碎，翻几十页找不到东西；100 一次拉的任务里带产物，够用且不会明显卡。
+const GALLERY_PAGE_SIZES = [12, 24, 48, 100];
+const DEFAULT_GALLERY_PAGE_SIZE = 24;
 
 // 能力下拉分组：顺序按常用程度排，未登记的新能力仍按原始 ID 显示，不会消失
 const CAPABILITY_LABELS: Record<string, string> = {
@@ -125,6 +127,7 @@ export default function App() {
   const [galleryJobs, setGalleryJobs] = useState<Job[]>([]);
   const [galleryTotal, setGalleryTotal] = useState(0);
   const [galleryPage, setGalleryPage] = useState(1);
+  const [gallerySize, setGallerySize] = useState(DEFAULT_GALLERY_PAGE_SIZE);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [tab, setTab] = useState<"jobs" | "gallery" | "matrix">("jobs");
   const [notice, setNotice] = useState<string | null>(null);
@@ -344,27 +347,30 @@ export default function App() {
   }
 
   /** 取一页已完成任务；页码越界（删掉了最后一页的最后一件）时自动退回上一页 */
-  const loadGallery = useCallback(async (page: number) => {
-    setGalleryLoading(true);
-    try {
-      const offset = (page - 1) * GALLERY_PAGE_SIZE;
-      // 总数和这一页一起取：删掉历史作品后页码要能跟着收拢
-      const [pageJobs, total] = await Promise.all([
-        api.jobs(GALLERY_PAGE_SIZE, offset, "succeeded"),
-        api.jobCount("succeeded"),
-      ]);
-      if (pageJobs.length === 0 && page > 1) {
-        setGalleryPage(page - 1);
-        return;
+  const loadGallery = useCallback(
+    async (page: number) => {
+      setGalleryLoading(true);
+      try {
+        const offset = (page - 1) * gallerySize;
+        // 总数和这一页一起取：删掉历史作品后页码要能跟着收拢
+        const [pageJobs, total] = await Promise.all([
+          api.jobs(gallerySize, offset, "succeeded"),
+          api.jobCount("succeeded"),
+        ]);
+        if (pageJobs.length === 0 && page > 1) {
+          setGalleryPage(page - 1);
+          return;
+        }
+        setGalleryJobs(pageJobs);
+        setGalleryTotal(total);
+      } catch {
+        setOffline(true);
+      } finally {
+        setGalleryLoading(false);
       }
-      setGalleryJobs(pageJobs);
-      setGalleryTotal(total);
-    } catch {
-      setOffline(true);
-    } finally {
-      setGalleryLoading(false);
-    }
-  }, []);
+    },
+    [gallerySize]
+  );
 
   // 最近任务里已完成任务的签名：新增 / 完成 / 删除都会变，作品墙据此刷新
   const succeededKey = useMemo(
@@ -395,7 +401,21 @@ export default function App() {
     [galleryJobs]
   );
 
-  const galleryPages = Math.max(1, Math.ceil(galleryTotal / GALLERY_PAGE_SIZE));
+  const galleryPages = Math.max(1, Math.ceil(galleryTotal / gallerySize));
+
+  /** 跳到指定页（夹到合法范围）；换每页条数时回到第 1 页，避免落在不存在的页码上 */
+  const gotoGalleryPage = useCallback(
+    (page: number) => {
+      setGalleryPage(Math.min(galleryPages, Math.max(1, Math.trunc(page) || 1)));
+    },
+    [galleryPages]
+  );
+
+  function changeGallerySize(size: number) {
+    setGallerySize(size);
+    setGalleryPage(1);
+  }
+
 
   // 顶部一行汇总：L0 x · L1 x · L2 x · L3 x，让「缺什么」一眼可见
   const levelCounts = useMemo(() => {
@@ -598,26 +618,16 @@ export default function App() {
                   );
                 })}
               </div>
-              {/* 分页条：单页时也留着位置，避免切页时高度跳动 */}
-              <div className="gallery-pager">
-                <button
-                  className="pager-btn"
-                  disabled={galleryPage <= 1}
-                  onClick={() => setGalleryPage((p) => Math.max(1, p - 1))}
-                >
-                  上一页
-                </button>
-                <span>
-                  第 {galleryPage} / {galleryPages} 页 · 共 {galleryTotal} 次生成
-                </span>
-                <button
-                  className="pager-btn"
-                  disabled={galleryPage >= galleryPages}
-                  onClick={() => setGalleryPage((p) => p + 1)}
-                >
-                  下一页
-                </button>
-              </div>
+              {/* 分页条：后台式，首页/末页/页码/跳页/每页条数都有；单页时也留着位置，避免切页时高度跳动 */}
+              <Pager
+                page={galleryPage}
+                pages={galleryPages}
+                total={galleryTotal}
+                pageSize={gallerySize}
+                pageSizes={GALLERY_PAGE_SIZES}
+                onPage={gotoGalleryPage}
+                onPageSize={changeGallerySize}
+              />
             </div>
           ) : (
             <div className="matrix">
@@ -659,6 +669,119 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+/** 作品墙分页条：后台式布局（总数 / 页码 / 跳页 / 每页条数），窄面板下自动换行 */
+function Pager({
+  page,
+  pages,
+  total,
+  pageSize,
+  pageSizes,
+  onPage,
+  onPageSize,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  pageSize: number;
+  pageSizes: number[];
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+}) {
+  // 跳页输入是临时的：跳完就清空，占位符显示当前页
+  const [jump, setJump] = useState("");
+  const go = () => {
+    const n = Number(jump.trim());
+    if (!jump.trim() || !Number.isFinite(n)) return;
+    onPage(Math.trunc(n));
+    setJump("");
+  };
+
+  return (
+    <div className="gallery-pager">
+      <span className="pager-info">
+        共 {total} 次生成 · 第 {page} / {pages} 页
+      </span>
+      <div className="pager-controls">
+        <button className="pager-btn" disabled={page <= 1} onClick={() => onPage(1)}>
+          首页
+        </button>
+        <button className="pager-btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          上一页
+        </button>
+        {pageNumbers(page, pages).map((item, i) =>
+          item === "gap" ? (
+            <span key={`gap-${i}`} className="pager-gap">
+              …
+            </span>
+          ) : (
+            <button
+              key={item}
+              className={`pager-btn pager-num${item === page ? " active" : ""}`}
+              disabled={item === page}
+              onClick={() => onPage(item)}
+            >
+              {item}
+            </button>
+          )
+        )}
+        <button className="pager-btn" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+          下一页
+        </button>
+        <button className="pager-btn" disabled={page >= pages} onClick={() => onPage(pages)}>
+          末页
+        </button>
+        <span className="pager-jump">
+          跳至
+          <input
+            type="number"
+            min={1}
+            max={pages}
+            value={jump}
+            placeholder={String(page)}
+            onChange={(e) => setJump(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") go();
+            }}
+          />
+          页
+          <button className="pager-btn" onClick={go}>
+            跳转
+          </button>
+        </span>
+      </div>
+      <label className="pager-size">
+        每页
+        <select value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
+          {pageSizes.map((n) => (
+            <option key={n} value={n}>
+              {n} 条
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+/** 页码序列：总页数不多时全展开，多时保留首页、末页和当前页前后各一页，其余折叠成省略号 */
+function pageNumbers(page: number, pages: number): (number | "gap")[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+
+  const wanted = new Set<number>([1, pages]);
+  for (let p = page - 1; p <= page + 1; p++) {
+    if (p > 1 && p < pages) wanted.add(p);
+  }
+
+  const out: (number | "gap")[] = [];
+  let prev = 0;
+  for (const p of [...wanted].sort((a, b) => a - b)) {
+    if (prev && p - prev > 1) out.push("gap");
+    out.push(p);
+    prev = p;
+  }
+  return out;
 }
 
 function Field({
