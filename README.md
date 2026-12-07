@@ -31,6 +31,41 @@
 
 > 给 Agent / 新接手的人：先读 **[AGENTS.md](AGENTS.md)**，架构约束、契约、踩过的坑都在那里。
 
+## 案例
+
+平台是拿来干活的。下面几个上线项目的美术素材由它产出，截图取自作品墙和线上站点。
+
+### [知识小镇 · study-town-pub](https://github.com/mousebomb/study-town-pub)
+
+给四年级小学生玩的数学养成游戏（[在线试玩](https://mousebomb.github.io/study-town-pub/)）。
+角色立绘和 43 套换装走 `qwen-image-aio` 出底图 + `qwen-image-edit-2509` 改衣，
+地图 / 宠物 / UI / 商品缩略图走 `z-image-turbo`，透明底交给 `birefnet` 与 `rembg-anime`，
+另有一批素材在生成后做二次处理（抠图、超分、边缘换色）。
+每张图的 prompt / seed / job id 都记在游戏的 `assets-manifest.json` 里，可以原样重生成。
+（等角家具走的是另一条 Blender 白膜 + 图生图管线，不经过本平台。）
+
+![知识小镇（游戏内画面）](docs/images/case-study-town.jpg)
+
+### [鼠标炸弹官网](https://mousebomb.org/)
+
+Mousebomb的个人官网。站内那批手绘线稿插画由本平台出图。
+
+![鼠标炸弹官网](docs/images/case-mousebomb.jpg)
+
+### [银河茉莉官网](https://jessamine.net/)
+
+银河茉莉的小说与创作站点。生图、抠图、图片超分、视频超分都用到了：插图和封面先出图，
+人物 / 静物抠成透明底，发布前的图片和视频再做超分。
+
+![银河茉莉官网（整页）](docs/images/case-jessamine.jpg)
+
+### [画风辞典](https://artstyles.jessamine.net/)
+
+200 种画风的示意图与提示词词典，每个风格那张精选图由本平台的 `flux3-klein` 批量出图
+（站点「产出信息」里标注的来源就是本地 MBAI 平台），提示词可以直接复制给 Agent 复用。
+
+![画风辞典 · 精选集](docs/images/case-artstyles.jpg)
+
 ## 界面
 
 **总览** —— 左边选能力变体，表单按 `manifest.yaml` 的 `inputs` 自动生成（这里是 Z-Image Turbo 的
@@ -38,10 +73,17 @@ prompt / 尺寸 / 步数 / 采样器）；右边是统一队列，图片、音�
 
 ![总览](docs/images/ui-overview.png)
 
-**作品墙** —— 五种产物同屏：抠图的透明 PNG（`rembg-anime`）、音频卡片（内联播放 + 音色名）、
-文生图、PSD / ZIP（不内联，直接给下载链接）、文本（拆层的质检报告）。点右上角 `×` 连任务带产物一起删。
+**作品墙** —— 每页 12 / 24 / 48 / 100 条，首页 / 末页 / 页码 / 跳页齐全。下面三张依次是每页 48 条时的第 16 / 20 / 23 页：
+第 16 页是知识小镇的换装立绘（深色底是 `rembg-anime` 抠完的透明 PNG），第 20 页是道具与名画风挂画，
+第 23 页是 MiniMax H3 首尾帧生成的短片，卡片底部「送去超分」直接把这条产物填进超分表单，不下载、不重传。
+每张卡都带提示词（一键复制）、尺寸或时长、变体名；音频卡片内联播放，PSD / ZIP 给下载链接，文本显示文件名。
+点右上角 `×` 连任务带产物一起删。
 
-![作品墙](docs/images/ui-gallery.jpg)
+![作品墙第16页](docs/images/ui-gallery-16.jpg)
+
+![作品墙第20页](docs/images/ui-gallery-20.jpg)
+
+![作品墙第23页](docs/images/ui-gallery-23.jpg)
 
 **能力矩阵** —— 21 项能力按成熟度 L0~L3 排：已接的展开到「变体 · 引擎」，
 没接的直说「未接」，实测过但还没接的也标出来。当前 L1×14、L2×1、L0×6。
