@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="apps/web/public/apple-touch-icon.png" width="120" alt="mbai-platform">
-</p>
+![](docs/images/mbai-cover.webp)
 
 # mbai-platform
 
